@@ -72,11 +72,6 @@ final class EventTapController {
             return
         }
 
-        // The app's own shortcut presses are not the user using a modifier in a combo.
-        if event.getIntegerValueField(.eventSourceUserData) == InputSourceManager.syntheticEventTag {
-            return
-        }
-
         switch type {
         case .flagsChanged:
             handleFlagsChanged(event)

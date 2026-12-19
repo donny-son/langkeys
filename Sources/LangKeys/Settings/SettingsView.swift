@@ -5,7 +5,6 @@ struct SettingsView: View {
     @ObservedObject var updater = Updater.shared
     @State private var sources: [InputSource] = InputSourceManager.available()
     @State private var isAccessibilityTrusted = AXIsProcessTrusted()
-    @State private var isMissingSystemShortcut = false
 
     var onOpenAccessibilitySettings: () -> Void = {}
     var onQuit: () -> Void = {}
@@ -16,11 +15,6 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             if !isAccessibilityTrusted {
                 permissionBanner
-                    .padding([.horizontal, .top], 14)
-            }
-
-            if isMissingSystemShortcut {
-                shortcutBanner
                     .padding([.horizontal, .top], 14)
             }
 
@@ -35,19 +29,10 @@ struct SettingsView: View {
             .padding(14)
         }
         .frame(minWidth: 500, minHeight: 400)
-        .onAppear(perform: checkSystemShortcut)
         .onReceive(permissionTick) { _ in
             isAccessibilityTrusted = AXIsProcessTrusted()
             sources = InputSourceManager.available()
-            checkSystemShortcut()
         }
-    }
-
-    /// Korean, Japanese, Chinese and Vietnamese input methods only switch reliably through
-    /// the system's own shortcut, so a mapping to one of them needs it turned on.
-    private func checkSystemShortcut() {
-        isMissingSystemShortcut = prefs.mappings.values.contains(
-            where: InputSourceManager.isMissingSystemShortcut(forSourceID:))
     }
 
     // MARK: - Banner
@@ -64,31 +49,6 @@ struct SettingsView: View {
             }
             Spacer()
             Button("Open Settings", action: onOpenAccessibilitySettings)
-        }
-        .padding(12)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var shortcutBanner: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("A keyboard shortcut needs to be on").fontWeight(.medium)
-                Text(
-                    "Switching to Korean, Japanese, Chinese or Vietnamese can miss without it. "
-                        + "In Keyboard → Keyboard Shortcuts → Input Sources, turn on "
-                        + "“Select the previous input source”."
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Button("Open Settings") {
-                NSWorkspace.shared.open(
-                    URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
-            }
         }
         .padding(12)
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))

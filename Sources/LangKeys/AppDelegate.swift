@@ -33,9 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         selectionObserver = InputSourceManager.observeSelectionChange { [weak self] in
-            // A switch still passing through its intermediate layout would flash that
-            // layout's flag; the change that ends it arrives as its own notification.
-            guard !InputSourceManager.isSettling else { return }
             self?.updateStatusTitle()
             self?.pinCurrentFlagIfNeeded()
         }

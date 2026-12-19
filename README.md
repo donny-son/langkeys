@@ -22,6 +22,17 @@ every two seconds, so it starts working as soon as the toggle flips.
 Ad-hoc signed builds lose that grant whenever the binary changes, so expect to re-approve after a
 rebuild.
 
+### Korean, Japanese, Chinese, Vietnamese
+
+Switching to one of these input methods needs one macOS shortcut left on: **System Settings →
+Keyboard → Keyboard Shortcuts → Input Sources → Select the previous input source** (⌃Space by
+default; any key combination works). macOS only switches to them reliably through its own
+shortcut, so LangKeys presses it for you. With it off, a tap can leave you typing in the old
+language, and Settings shows a warning until you turn it back on.
+
+If the menu bar ever shows the right language but you are still typing in the other one, tap the
+key for another language, then tap this one again.
+
 ## Use
 
 The menu bar shows the current input source's flag. Clicking it gives you a row per modifier key
@@ -135,7 +146,9 @@ launches when copied out and first run offline.
 `EventTapController` installs a listen-only `CGEvent` tap on `flagsChanged`, `keyDown`, and mouse
 downs. Left and right keys are tracked separately via each key's device-dependent flag bit. A
 pending modifier is discarded the moment any other key, click, or second modifier arrives; only a
-clean press→release fires `TISSelectInputSource`. The tap never delays or swallows keystrokes, and
+clean press→release fires `TISSelectInputSource`. For a CJKV input method that call alone is
+unreliable, so `InputSourceManager.select` then steps onto a plain layout and posts the system's
+"previous input source" shortcut, and re-selects if the switch has not landed 0.3s later. The tap never delays or swallows keystrokes, and
 re-arms itself if macOS disables it.
 
 Preview the notch HUD without pressing anything:

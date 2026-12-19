@@ -18,6 +18,10 @@ private final class NotchPanel: NSPanel {
         isMovable = false
         ignoresMouseEvents = true
         isReleasedWhenClosed = false
+        // Closing the settings window hides the app to hand focus back, and deactivating
+        // hides panels by default. Neither may take the flag off the notch.
+        canHide = false
+        hidesOnDeactivate = false
         level = .mainMenu + 3
         collectionBehavior = [.fullScreenAuxiliary, .stationary, .canJoinAllSpaces, .ignoresCycle]
     }

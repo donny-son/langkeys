@@ -21,9 +21,31 @@ struct NotchGeometry {
     var activityWidth: CGFloat { 30 }
     var flagSize: CGFloat { (notchHeight * 0.58).rounded() }
 
-    /// The panel is sized for the widest state so it never has to resize mid-animation.
+    /// The body when the pointer has opened it: the notch, with a row below it.
+    var openRowHeight: CGFloat { 54 }
+    var openSize: CGSize {
+        CGSize(width: max(notchWidth + 150, 340), height: notchHeight + openRowHeight)
+    }
+
+    /// The panel is sized for the largest state so it never has to resize mid-animation. The
+    /// margin leaves room for the spring to overshoot and for the shadow.
     var panelSize: CGSize {
-        CGSize(width: notchWidth + (wingWidth + activityWidth) * 2 + 24, height: notchHeight + 4)
+        CGSize(
+            width: max(notchWidth + (wingWidth + activityWidth) * 2 + 24, openSize.width + 60),
+            height: openSize.height + 40)
+    }
+
+    /// The closed body in screen coordinates, with the wing that is out on one side.
+    func closedFrame(wing: CGFloat, side: NotchSide) -> CGRect {
+        CGRect(
+            x: screen.frame.midX - notchWidth / 2 - (side == .left ? wing : 0),
+            y: screen.frame.maxY - notchHeight, width: notchWidth + wing, height: notchHeight)
+    }
+
+    var openFrame: CGRect {
+        CGRect(
+            x: screen.frame.midX - openSize.width / 2, y: screen.frame.maxY - openSize.height,
+            width: openSize.width, height: openSize.height)
     }
 
     var panelOrigin: CGPoint {

@@ -24,8 +24,8 @@ struct SettingsView: View {
                     .tabItem { Label("Keys", systemImage: "keyboard") }
                 dictationTab
                     .tabItem { Label("Dictation", systemImage: "mic") }
-                notchTab
-                    .tabItem { Label("Notch", systemImage: "rectangle.topthird.inset.filled") }
+                indicatorTab
+                    .tabItem { Label("Indicator", systemImage: "rectangle.topthird.inset.filled") }
                 generalTab
                     .tabItem { Label("General", systemImage: "gearshape") }
             }
@@ -102,7 +102,7 @@ struct SettingsView: View {
                     .disabled(!dictation.hasModel)
 
                 Text(
-                    "Keep a mapped key pressed, speak once the bars in the notch turn red, and let "
+                    "Keep a mapped key pressed, speak once the bars turn red, and let "
                         + "go. The text goes in at the cursor. Pressing another key cancels."
                 )
                 .font(.callout)
@@ -165,8 +165,21 @@ struct SettingsView: View {
         }
     }
 
-    private var notchTab: some View {
+    private var indicatorTab: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Show a bubble at the text cursor", isOn: $prefs.showsCaretBubble)
+                Text(
+                    "Shows the flag for a moment after a switch, and how a dictation is going. Some "
+                        + "apps do not say where their cursor is; dictation then shows in the notch."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider()
+
             Toggle("Show the flag in the notch", isOn: $prefs.showsNotchHUD)
 
             VStack(alignment: .leading, spacing: 8) {
@@ -190,6 +203,8 @@ struct SettingsView: View {
                 }
             }
             .disabled(!prefs.showsNotchHUD)
+
+            Toggle("Open the notch when the pointer comes to it", isOn: $prefs.opensNotchOnHover)
 
             Spacer()
         }

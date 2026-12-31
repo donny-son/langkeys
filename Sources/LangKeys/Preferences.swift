@@ -28,6 +28,16 @@ final class Preferences: ObservableObject {
         didSet { store(showsNotchHUD, "showNotchHUD") }
     }
 
+    /// The notch grows into a small panel when the pointer comes to it.
+    @Published var opensNotchOnHover: Bool {
+        didSet { store(opensNotchOnHover, "openNotchOnHover") }
+    }
+
+    /// A bubble at the text cursor shows switches and dictations.
+    @Published var showsCaretBubble: Bool {
+        didSet { store(showsCaretBubble, "showCaretBubble") }
+    }
+
     /// The flag stays out so the current input mode is always visible. When false it tucks
     /// back in after `flagDwellSeconds`.
     @Published var flagStaysVisible: Bool {
@@ -64,6 +74,8 @@ final class Preferences: ObservableObject {
         isEnabled = defaults.object(forKey: "enabled") as? Bool ?? true
         isDictationEnabled = defaults.bool(forKey: "dictationEnabled")
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
+        opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
+        showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true
         flagStaysVisible = defaults.object(forKey: "flagStaysVisible") as? Bool ?? true
         flagDwellSeconds = defaults.object(forKey: "flagDwellSeconds") as? Double ?? 1.3
         showsMenuBarIcon = defaults.object(forKey: "showMenuBarIcon") as? Bool ?? true

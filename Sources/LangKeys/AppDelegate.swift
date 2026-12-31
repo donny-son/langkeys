@@ -4,6 +4,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let tapController = EventTapController()
     private let notchHUD = NotchHUD()
+    private let caretBubble = MainActor.assumeIsolated { CaretBubble() }
+    /// The dictation being shown, to move it to the notch when there is no text cursor.
+    private var shownDictation: (activity: Dictation.Activity, flag: String, side: NotchSide)?
     private let settingsController = SettingsWindowController()
     private var permissionTimer: Timer?
     private var selectionObserver: NSObjectProtocol?
@@ -21,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         tapController.onSwitch = { [weak self] key, sourceID in
-            self?.presentNotchHUD(for: key, sourceID: sourceID)
+            self?.presentSwitch(for: key, sourceID: sourceID)
         }
 
         tapController.onHoldStart = { key in
@@ -32,7 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Dictation.shared.onActivity = { [weak self] activity, key, source in
             self?.presentDictation(activity, key: key, source: source)
         }
-        Dictation.shared.onLevel = { [weak self] in self?.notchHUD.level = $0 }
+        Dictation.shared.onLevel = { [weak self] in
+            self?.notchHUD.level = $0
+            self?.caretBubble.level = $0
+        }
+        caretBubble.onPlacementChange = { [weak self] in self?.showDictationInNotchIfNeeded() }
 
         // A pinned flag has to survive a display change, which forces the panel to be rebuilt.
         notchHUD.pinnedFlagProvider = { [weak self] in
@@ -41,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return self?.currentFlagAndSide()
         }
+
+        notchHUD.currentSourceProvider = {
+            InputSourceManager.current().map { ($0.flag ?? $0.badge, $0.name) }
+        }
+        notchHUD.onOpenSettings = { [weak self] in self?.settingsController.show() }
 
         selectionObserver = InputSourceManager.observeSelectionChange { [weak self] in
             self?.updateStatusTitle()
@@ -129,27 +141,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Notch HUD
 
-    private func presentNotchHUD(for key: ModifierKey, sourceID: String) {
-        guard Preferences.shared.showsNotchHUD else { return }
+    private func presentSwitch(for key: ModifierKey, sourceID: String) {
+        guard Preferences.shared.showsNotchHUD || Preferences.shared.showsCaretBubble else { return }
         // The switch has just landed, so the current source is the one we want a flag for.
         let source =
             InputSourceManager.current().flatMap { $0.id == sourceID ? $0 : nil }
             ?? InputSourceManager.available().first { $0.id == sourceID }
         guard let flag = source?.flag ?? source?.badge else { return }
-        notchHUD.show(flag: flag, on: Preferences.shared.notchSide(for: key))
+        if Preferences.shared.showsNotchHUD {
+            notchHUD.show(flag: flag, on: Preferences.shared.notchSide(for: key))
+        }
+        if Preferences.shared.showsCaretBubble {
+            MainActor.assumeIsolated { caretBubble.show(flag: flag) }
+        }
     }
 
-    /// Shown even with the notch flag turned off: a microphone that is on should be visible.
+    @MainActor
     private func presentDictation(
         _ activity: Dictation.Activity?, key: ModifierKey, source: InputSource
     ) {
         if let activity {
-            notchHUD.show(
-                activity: activity, flag: source.flag ?? source.badge,
-                on: Preferences.shared.notchSide(for: key))
+            let flag = source.flag ?? source.badge
+            shownDictation = (activity, flag, Preferences.shared.notchSide(for: key))
+            if Preferences.shared.showsCaretBubble {
+                caretBubble.show(activity: activity, flag: flag)
+            }
+            showDictationInNotchIfNeeded()
         } else {
+            shownDictation = nil
+            caretBubble.end()
             notchHUD.endActivity()
             pinCurrentFlagIfNeeded()
+        }
+    }
+
+    /// With the notch flag turned off, the notch still shows a dictation that the bubble cannot:
+    /// a microphone that is on should be visible.
+    @MainActor
+    private func showDictationInNotchIfNeeded() {
+        guard let shown = shownDictation else { return }
+        if Preferences.shared.showsNotchHUD || !Preferences.shared.showsCaretBubble
+            || caretBubble.placement == .none
+        {
+            notchHUD.show(activity: shown.activity, flag: shown.flag, on: shown.side)
+        } else {
+            notchHUD.endActivity()
         }
     }
 
@@ -174,6 +210,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateStatusTitle()
         MainActor.assumeIsolated { Dictation.shared.applyPreferences() }
         statusItem.isVisible = Preferences.shared.showsMenuBarIcon
+
+        notchHUD.setOpensOnHover(Preferences.shared.opensNotchOnHover)
 
         if Preferences.shared.showsNotchHUD {
             notchHUD.applyDwellSettings()

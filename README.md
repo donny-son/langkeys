@@ -29,10 +29,11 @@ The menu bar shows the current input source's flag. Clicking it gives you a row 
 (Right/Left ⌘ ⌥ ⇧ ⌃ and Fn) with a submenu of your enabled input sources, plus **Enabled**,
 **Show Flag in Notch**, **Open at Login**, and **Settings…** (⌘,).
 
-Settings has four tabs: **Keys** (mappings and notch side), **Dictation**, **Notch** (flag on/off, stay visible
-or auto-hide after 0.5–6s), **General** (pause, hide menu bar icon, login item, quit).
+Settings has four tabs: **Keys** (mappings and notch side), **Dictation**, **Indicator** (bubble at the text
+cursor, notch flag on/off, stay visible or auto-hide after 0.5–6s, opening the notch with the pointer), **General** (pause, hide menu bar icon, login item, quit).
 
-The menu bar icon can be hidden entirely — relaunch LangKeys from Spotlight to reopen settings.
+The menu bar icon can be hidden entirely — open settings from the notch, or relaunch
+LangKeys from Spotlight.
 
 ## Dictation
 
@@ -40,7 +41,7 @@ Hold a mapped key on its own for 0.4 seconds, speak, and let go. The text goes i
 the language of that key, and the input source stays as it was. It is off until you press
 **Settings → Dictation → Download Speech Model** (about 530 MB, once) and allow the microphone.
 
-- The notch shows how it is going, next to the language's flag: gray bars while the microphone opens,
+- The notch and a bubble at the text cursor show how it is going, next to the language's flag: gray bars while the microphone opens,
   red bars while it listens, dots while it transcribes.
 - Pressing another key, clicking, or adding a second modifier cancels, so slow shortcuts still work.
 - Nothing you say leaves the Mac. Only the model download uses the network.
@@ -157,6 +158,19 @@ elsewhere.
 It notarizes in two passes — app first, then the DMG built from the stapled app — so the app still
 launches when copied out and first run offline.
 
+## At the notch
+
+Bring the pointer to the notch and it grows into a small panel with the current input source and a
+**Settings** button; it closes when the pointer leaves. During a dictation it stays closed. On a display
+without a notch this works while the flag is showing. Turn it off in **Settings → Indicator**.
+
+## At the text cursor
+
+A small bubble above the text cursor shows the flag for a moment after a switch, and how a dictation is
+going. LangKeys asks the app in front where its cursor is, with the Accessibility permission it already
+has; it reads positions, never the text. Apps that do not answer get the notch only, and password fields
+get no bubble. Turn it off in **Settings → Indicator**.
+
 ## How it works
 
 `EventTapController` installs a listen-only `CGEvent` tap on `flagsChanged`, `keyDown`, and mouse
@@ -184,3 +198,8 @@ Window and notch geometry (`NotchShape`, `NotchGeometry`, `NotchPanel`) are adap
 - Swap the app icon for any emoji: `swift scripts/make-icon.swift 🐙 && ./build.sh --install`
 - Mappings live in `UserDefaults` under `so.dou.langkeys`.
 - Requires macOS 13+ (14+ for dictation).
+
+## License
+
+[GPL-3.0](LICENSE). `Sources/CohereASR` comes from FluidAudio under the
+[Apache License 2.0](Sources/CohereASR/LICENSE).

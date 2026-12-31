@@ -6,49 +6,35 @@ doing where the user is looking, the text cursor, and get the features that make
 
 Each step below can be released by itself. Try each in a local `./build.sh --install` build first.
 
-## 1. A bubble at the text cursor
+## 1. A bubble at the text cursor (built, being tried)
 
-A small panel just below the cursor, showing the same things as the notch:
+`Cursor/CaretLocator.swift` finds the cursor and `Cursor/CaretBubble.swift` shows the flag after a switch,
+and the flag with the bars, dots or warning sign during a dictation. Notch and bubble each have a switch in
+Settings → Indicator; both are on by default. With the notch turned off, it still shows a dictation when no
+cursor can be found.
 
-- **Switching:** the flag of the new input source, for about a second.
-- **Dictating:** the flag with the bars, dots or warning sign, for as long as it lasts.
+The bubble sits above the cursor, not below: macOS puts its own input source sign and the candidates of
+Japanese and Chinese input methods there. It follows the cursor five times a second during a dictation, into
+another app too, because that is where the text will go.
 
-The notch stays. A setting picks notch, cursor or both; both is the default.
+Checked on macOS 27 (2026-12-31), by asking for the cursor of each kind of field:
 
-**Finding the cursor.** LangKeys already has the Accessibility permission this needs. Ask the app in
-front for its focused element, then use the first of these that gives a usable place:
-
-1. `AXBoundsForRange` of `AXSelectedTextRange`.
-2. `AXBoundsForTextMarkerRange` of `AXSelectedTextMarkerRange`, for web pages.
-3. The frame of the focused text field: the bubble goes to its lower left corner.
-4. Nothing: only the notch shows it, even when the setting says cursor.
-
-A first probe on macOS 27 (2026-12-31), one focused element per app:
-
-| App | Result |
+| Field | Result |
 | --- | --- |
-| Rex, a terminal | cursor rectangle, 8 × 17 |
-| Safari's address field, a native text area | cursor rectangle, 0 wide but with a height |
-| Chrome, focus on the page and not in a field | success, but an empty 0 × 0 rectangle |
-| Several apps in the background, VS Code among them | no focused element |
+| AppKit text view | cursor, after correcting an empty range that AppKit reports one line too high |
+| AppKit text field | cursor |
+| WebKit: text area, editable part of a page | cursor |
+| Chrome: text area, input | cursor |
+| Chrome: editable part of a page | the field only, so the bubble is at its corner |
+| Password field | none, on purpose |
 
-So "success" is not enough: a rectangle without a height, or off every screen, counts as no answer.
+**Still open**
 
-**To settle while building**
-
-- Text fields in Chrome, and Electron apps (VS Code, Slack, Discord). Electron builds its accessibility
-  tree only when asked (`AXManualAccessibility`). Measure what turning that on costs the app first.
-- Accessibility coordinates start at the top left of the main display and AppKit's at the bottom left.
-  Test with two displays.
-- A slow app must not hold up LangKeys: ask off the main thread, with a timeout of about 0.1 s.
-- Follow the cursor while dictating by asking a few times a second. Stop when the app in front changes.
-- Password fields (`AXSecureTextField`) get no bubble.
-
-New: `Cursor/CaretLocator.swift` and `Cursor/CaretBubble.swift`. `DictationIndicator` is shared with the
-notch. `AppDelegate` sends each event to both.
-
-**Done when** the bubble is in the right place in Safari, Chrome, Notes, a terminal, VS Code and
-KakaoTalk, or falls back to the notch there, and never takes the focus.
+- After a line break at the very end of an AppKit text view the bubble is one line too high.
+- Electron apps (VS Code, Slack, Discord) build their accessibility tree only when asked
+  (`AXManualAccessibility`). LangKeys does not ask: it may slow the app down, or make it switch to its
+  screen reader mode. Until that is measured, those apps may show the notch only.
+- KakaoTalk, Notes, terminals and two displays need trying by hand.
 
 ## 2. Text while speaking
 
@@ -98,13 +84,11 @@ Bilingual, this probably improves the text most.
 | On-screen keys, haptics, cursor trackpad, paste button | The Mac has these already |
 | Session hand-over between app and keyboard | Only needed because of iOS |
 | Short10 encoder | Saves memory and time on a phone; the Mac is short of neither |
-| TinyASR | More errors than Nano, and its GPL would apply to all of LangKeys |
+| TinyASR | More errors than Nano |
 | Learnmoji, speed challenge, replays | Games, for the phone app |
 
-## Decisions needed
+## Decisions
 
-1. **Code from Bilingual in this repository.** LangKeys is public and has no license; Bilingual's public
-   source is GPL-3.0. DOU has to agree to its files being published here, and LangKeys should get a license.
-   This blocks steps 4 and 5, not 1 to 3.
-2. **One copy or two.** Start with a copy of the dictionary that names the Bilingual commit it came from.
-   Make it a shared Swift package once both apps keep changing it.
+- **License:** LangKeys is GPL-3.0 since 2026-12-31, like Bilingual's public source, so code can come over.
+- **One copy or two:** start with a copy of the dictionary that names the Bilingual commit it came from. Make
+  it a shared Swift package once both apps keep changing it.

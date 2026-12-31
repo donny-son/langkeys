@@ -130,6 +130,7 @@ Tagging pushes a release through `.github/workflows/release.yml`:
 
 ```sh
 # bump CFBundleShortVersionString in Resources/Info.plist first — the tag must match
+# release notes come from docs/releases/<version>.md, if that file exists
 git tag v1.1 && git push origin v1.1
 ```
 

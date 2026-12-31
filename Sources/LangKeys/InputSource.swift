@@ -5,6 +5,8 @@ import Carbon
 struct InputSource: Hashable {
     let id: String
     let name: String
+    /// Language tag, e.g. "en" / "ko" / "zh-Hant". Nil when the source belongs to no language.
+    let language: String?
     /// Two-letter language badge, e.g. "EN" / "KO". Used when there is no flag for the language.
     let badge: String
     /// Flag emoji for the source's primary language, e.g. 🇺🇸 / 🇰🇷.
@@ -94,7 +96,7 @@ enum InputSourceManager {
         let badge = (language.map { String($0.prefix(2)) } ?? String(name.prefix(2)))
             .uppercased()
         return InputSource(
-            id: id, name: name, badge: badge,
+            id: id, name: name, language: language, badge: badge,
             flag: language.flatMap(FlagLookup.flag(forLanguage:)), iconURL: iconURL)
     }
 

@@ -24,6 +24,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.presentNotchHUD(for: key, sourceID: sourceID)
         }
 
+        tapController.onHoldStart = { key in
+            MainActor.assumeIsolated { Dictation.shared.begin(key: key) }
+        }
+        tapController.onHoldEnd = { MainActor.assumeIsolated { Dictation.shared.finish() } }
+        tapController.onHoldCancel = { MainActor.assumeIsolated { Dictation.shared.cancel() } }
+        Dictation.shared.onActivity = { [weak self] activity, key, source in
+            self?.presentDictation(activity, key: key, source: source)
+        }
+        Dictation.shared.onLevel = { [weak self] in self?.notchHUD.level = $0 }
+
         // A pinned flag has to survive a display change, which forces the panel to be rebuilt.
         notchHUD.pinnedFlagProvider = { [weak self] in
             guard Preferences.shared.showsNotchHUD, Preferences.shared.flagStaysVisible else {
@@ -58,6 +68,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
                 self?.notchHUD.show(flag: flags.dropFirst().first ?? "🇰🇷", on: .right)
+            }
+            let steps: [Dictation.Activity] = [.opening, .listening, .transcribing, .failed]
+            for (index, step) in steps.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6 + 2 * Double(index)) {
+                    [weak self] in
+                    self?.notchHUD.show(activity: step, flag: "🇰🇷", on: .right)
+                    if step == .listening { self?.notchHUD.level = 0.8 }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [weak self] in
+                self?.notchHUD.endActivity()
+                self?.pinCurrentFlagIfNeeded()
             }
         }
     }
@@ -117,6 +139,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notchHUD.show(flag: flag, on: Preferences.shared.notchSide(for: key))
     }
 
+    /// Shown even with the notch flag turned off: a microphone that is on should be visible.
+    private func presentDictation(
+        _ activity: Dictation.Activity?, key: ModifierKey, source: InputSource
+    ) {
+        if let activity {
+            notchHUD.show(
+                activity: activity, flag: source.flag ?? source.badge,
+                on: Preferences.shared.notchSide(for: key))
+        } else {
+            notchHUD.endActivity()
+            pinCurrentFlagIfNeeded()
+        }
+    }
+
     /// The flag for whatever input source is active now, and the side it belongs on.
     private func currentFlagAndSide() -> (flag: String, side: NotchSide)? {
         guard let source = InputSourceManager.current() else { return nil }
@@ -136,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Pushes preference changes into the pieces that cannot observe them directly.
     private func applyPreferences() {
         updateStatusTitle()
+        MainActor.assumeIsolated { Dictation.shared.applyPreferences() }
         statusItem.isVisible = Preferences.shared.showsMenuBarIcon
 
         if Preferences.shared.showsNotchHUD {
@@ -208,6 +245,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         enabled.target = self
         enabled.state = Preferences.shared.isEnabled ? .on : .off
         menu.addItem(enabled)
+
+        if Dictation.shared.hasModel {
+            let dictation = NSMenuItem(
+                title: "Hold a Key to Dictate", action: #selector(toggleDictation), keyEquivalent: "")
+            dictation.target = self
+            dictation.state = Preferences.shared.isDictationEnabled ? .on : .off
+            menu.addItem(dictation)
+        }
 
         let hud = NSMenuItem(
             title: "Show Flag in Notch", action: #selector(toggleNotchHUD), keyEquivalent: "")
@@ -334,6 +379,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() {
         Preferences.shared.isEnabled.toggle()
+    }
+
+    @objc private func toggleDictation() {
+        Preferences.shared.isDictationEnabled.toggle()
     }
 
     @objc private func toggleNotchHUD() {

@@ -18,6 +18,11 @@ final class Preferences: ObservableObject {
         didSet { store(isEnabled, "enabled") }
     }
 
+    /// Holding a mapped key dictates in its language. Off until the user downloads the model.
+    @Published var isDictationEnabled: Bool {
+        didSet { store(isDictationEnabled, "dictationEnabled") }
+    }
+
     /// A flag animates out of the notch on every switch.
     @Published var showsNotchHUD: Bool {
         didSet { store(showsNotchHUD, "showNotchHUD") }
@@ -57,6 +62,7 @@ final class Preferences: ObservableObject {
 
     private init() {
         isEnabled = defaults.object(forKey: "enabled") as? Bool ?? true
+        isDictationEnabled = defaults.bool(forKey: "dictationEnabled")
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         flagStaysVisible = defaults.object(forKey: "flagStaysVisible") as? Bool ?? true
         flagDwellSeconds = defaults.object(forKey: "flagDwellSeconds") as? Double ?? 1.3

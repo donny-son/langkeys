@@ -3,7 +3,8 @@
 https://github.com/user-attachments/assets/e6bf3f73-97b2-4fe5-a6be-6321ff793f76
 
 Tap a modifier key **on its own** to switch keyboard input source. Hold it as part of a shortcut
-(⌘C, ⌥←) and nothing happens.
+(⌘C, ⌥←) and nothing happens. Hold it on its own to [dictate](#dictation) in that key's language,
+offline.
 
 ![Right ⌘ and Right ⌥ mapped to 🇺🇸 and 🇰🇷](assets/example-image.png)
 
@@ -28,10 +29,36 @@ The menu bar shows the current input source's flag. Clicking it gives you a row 
 (Right/Left ⌘ ⌥ ⇧ ⌃ and Fn) with a submenu of your enabled input sources, plus **Enabled**,
 **Show Flag in Notch**, **Open at Login**, and **Settings…** (⌘,).
 
-Settings has three tabs: **Keys** (mappings and notch side), **Notch** (flag on/off, stay visible
+Settings has four tabs: **Keys** (mappings and notch side), **Dictation**, **Notch** (flag on/off, stay visible
 or auto-hide after 0.5–6s), **General** (pause, hide menu bar icon, login item, quit).
 
 The menu bar icon can be hidden entirely — relaunch LangKeys from Spotlight to reopen settings.
+
+## Dictation
+
+Hold a mapped key on its own for 0.4 seconds, speak, and let go. The text goes in at the cursor, in
+the language of that key, and the input source stays as it was. It is off until you press
+**Settings → Dictation → Download Speech Model** (about 530 MB, once) and allow the microphone.
+
+- The notch shows how it is going, next to the language's flag: gray bars while the microphone opens,
+  red bars while it listens, dots while it transcribes.
+- Pressing another key, clicking, or adding a second modifier cancels, so slow shortcuts still work.
+- Nothing you say leaves the Mac. Only the model download uses the network.
+- It writes Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish,
+  Portuguese, Spanish and Vietnamese. English words inside a Korean sentence mostly stay English.
+  Holding a key of any other language does what a tap does.
+- Text is pasted, and the clipboard gets its contents back 0.7 seconds later.
+- A dictation ends by itself after five minutes. A recording without speech types nothing.
+- It needs macOS 14. An Intel Mac should run it, but that has not been tried.
+
+The model is [Cohere Transcribe 2.0 Nano](https://huggingface.co/douinc/cohere-transcribe-2.0-nano-coreml)
+(Apache 2.0), from a pinned revision with every file checked against its hash. It is stored in
+`~/Library/Application Support/LangKeys/SpeechModel` and runs on the CPU, at about 0.2 s for a short
+sentence on Apple silicon. To try it on recordings:
+
+```sh
+./build/LangKeys.app/Contents/MacOS/LangKeys --transcribe ko clip.wav
+```
 
 ## Languages
 
@@ -135,7 +162,8 @@ launches when copied out and first run offline.
 `EventTapController` installs a listen-only `CGEvent` tap on `flagsChanged`, `keyDown`, and mouse
 downs. Left and right keys are tracked separately via each key's device-dependent flag bit. A
 pending modifier is discarded the moment any other key, click, or second modifier arrives; only a
-clean press→release fires `TISSelectInputSource`. The tap never delays or swallows keystrokes, and
+clean press→release fires `TISSelectInputSource`, and one that is still down after 0.4 s starts a
+dictation (`Dictation/`). The tap never delays or swallows keystrokes, and
 re-arms itself if macOS disables it.
 
 Preview the notch HUD without pressing anything:
@@ -148,8 +176,11 @@ Window and notch geometry (`NotchShape`, `NotchGeometry`, `NotchPanel`) are adap
 [TheBoredTeam/boring.notch](https://github.com/TheBoredTeam/boring.notch), itself drawing on
 [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit).
 
+`Sources/CohereASR` is the Cohere pipeline of
+[FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0); its README says what was changed.
+
 ## Notes
 
 - Swap the app icon for any emoji: `swift scripts/make-icon.swift 🐙 && ./build.sh --install`
 - Mappings live in `UserDefaults` under `so.dou.langkeys`.
-- Requires macOS 13+.
+- Requires macOS 13+ (14+ for dictation).

@@ -19,7 +19,9 @@ if xcodebuild -version >/dev/null 2>&1; then
   UNIVERSAL=1
   echo "==> Building (universal release)"
   swift build -c release --arch arm64 --arch x86_64
-  BIN=".build/apple/Products/Release/LangKeys"
+  # Ask where it went: Xcode 27 moved it, and the old folder keeps an old binary that a fixed
+  # path would go on packaging.
+  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/LangKeys"
 else
   # No xcbuild, so no universal binary — build for whichever arch this machine runs and
   # let SwiftPM report the output path, which differs from the Xcode build system's.
@@ -36,6 +38,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/LangKeys"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# The dictation pipeline is FluidAudio's, and its license asks to come along.
+cp Sources/CohereASR/LICENSE "$APP/Contents/Resources/FluidAudio-LICENSE.txt"
 
 make_dmg() {
   local dmg="$1" stage="build/dmg"
@@ -93,7 +97,9 @@ if [[ "$MODE" == "--release" ]]; then
   trap cleanup EXIT
 
   echo "==> Signing with Developer ID (hardened runtime)"
+  # Under the hardened runtime the microphone stays silent without its entitlement.
   codesign --force --options runtime --timestamp \
+    --entitlements Resources/LangKeys.entitlements \
     --identifier so.dou.langkeys --sign "$IDENTITY" "$APP"
   codesign --verify --strict --verbose=2 "$APP"
 
@@ -133,7 +139,8 @@ fi
 
 # Ad-hoc signature with a stable identifier so macOS keeps the Accessibility grant
 # across rebuilds instead of asking again every time.
-codesign --force --sign - --identifier so.dou.langkeys "$APP"
+codesign --force --sign - --entitlements Resources/LangKeys.entitlements \
+  --identifier so.dou.langkeys "$APP"
 
 if [[ "$MODE" == "--dmg" ]]; then
   DMG="build/LangKeys-$VERSION.dmg"

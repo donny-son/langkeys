@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var prefs = Preferences.shared
     @ObservedObject var updater = Updater.shared
+    @ObservedObject var dictation = Dictation.shared
     @State private var sources: [InputSource] = InputSourceManager.available()
     @State private var isAccessibilityTrusted = AXIsProcessTrusted()
 
@@ -21,6 +22,8 @@ struct SettingsView: View {
             TabView {
                 keysTab
                     .tabItem { Label("Keys", systemImage: "keyboard") }
+                dictationTab
+                    .tabItem { Label("Dictation", systemImage: "mic") }
                 notchTab
                     .tabItem { Label("Notch", systemImage: "rectangle.topthird.inset.filled") }
                 generalTab
@@ -89,6 +92,76 @@ struct SettingsView: View {
                 }
             }
             .padding(14)
+        }
+    }
+
+    private var dictationTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Toggle("Hold a key to dictate in its language", isOn: $prefs.isDictationEnabled)
+                    .disabled(!dictation.hasModel)
+
+                Text(
+                    "Keep a mapped key pressed, speak once the bars in the notch turn red, and let "
+                        + "go. The text goes in at the cursor. Pressing another key cancels."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                speechModel
+
+                if let error = dictation.lastError {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Divider()
+
+                ForEach(ModifierKey.allCases.filter { prefs.mappings[$0] != nil }, id: \.rawValue) {
+                    key in
+                    let source = sources.first { $0.id == prefs.mappings[key] }
+                    HStack(spacing: 10) {
+                        Text(key.title)
+                            .frame(width: 140, alignment: .leading)
+                        if let source, SpeechLanguage(tag: source.language) != nil {
+                            Text(source.displayName)
+                        } else {
+                            Text("\(source?.displayName ?? "Unavailable") — no dictation")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var speechModel: some View {
+        let size = ByteCountFormatter.string(
+            fromByteCount: SpeechModelFiles.totalBytes, countStyle: .file)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                switch dictation.modelState {
+                case .unsupported:
+                    Text("Dictation needs macOS 14 or later.")
+                case .missing:
+                    Button("Download Speech Model (\(size))") { dictation.download() }
+                case .downloading(let progress):
+                    ProgressView(value: progress)
+                    Text("\(Int(progress * 100))%").monospacedDigit()
+                    Button("Cancel") { dictation.cancelDownload() }
+                case .downloaded, .loading, .ready:
+                    Text(dictation.modelState == .loading ? "Loading the speech model…" : "Speech model installed (\(size))")
+                    Button("Delete") { dictation.deleteModel() }
+                }
+            }
+            Text("Cohere Transcribe 2.0 Nano. It runs on this Mac; what you say never leaves it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

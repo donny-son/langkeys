@@ -35,6 +35,10 @@ final class NotchHUD: ObservableObject {
     @Published private(set) var flag: String?
     @Published private(set) var side: NotchSide = .left
     @Published private(set) var isExpanded = false
+    /// What the dictation indicator beside the flag shows; nil hides it.
+    @Published private(set) var activity: Dictation.Activity?
+    /// How loud the microphone is, 0...1.
+    @Published var level: Float = 0
 
     /// Asks for the flag that should be pinned right now, after the panel had to be rebuilt.
     var pinnedFlagProvider: (() -> (flag: String, side: NotchSide)?)?
@@ -51,6 +55,26 @@ final class NotchHUD: ObservableObject {
     }
 
     func show(flag: String, on side: NotchSide) {
+        // A dictation keeps the notch until it is done.
+        guard activity == nil else { return }
+        present(flag: flag, on: side)
+    }
+
+    /// Shows a dictation beside the flag of its language, whatever the dwell settings are.
+    func show(activity: Dictation.Activity, flag: String, on side: NotchSide) {
+        if activity != .listening { level = 0 }
+        self.activity = activity
+        present(flag: flag, on: side)
+    }
+
+    /// Takes the dictation indicator away again and tucks the flag in.
+    func endActivity() {
+        guard activity != nil else { return }
+        activity = nil
+        scheduleCollapse(after: 0)
+    }
+
+    private func present(flag: String, on side: NotchSide) {
         let isFirstShow = panel == nil
         guard let panel = ensurePanel() else { return }
 
@@ -84,9 +108,13 @@ final class NotchHUD: ObservableObject {
     private func scheduleCollapse() {
         collapseWork?.cancel()
         // Pinned mode: the flag is the user's indicator of the current input mode, so it
-        // stays out until something replaces it.
-        guard !Preferences.shared.flagStaysVisible else { return }
+        // stays out until something replaces it. A dictation stays until it is over.
+        guard !Preferences.shared.flagStaysVisible, activity == nil else { return }
+        scheduleCollapse(after: Preferences.shared.flagDwellSeconds)
+    }
 
+    private func scheduleCollapse(after delay: TimeInterval) {
+        collapseWork?.cancel()
         let collapse = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.isExpanded = false
@@ -102,8 +130,7 @@ final class NotchHUD: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: orderOut)
         }
         collapseWork = collapse
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Preferences.shared.flagDwellSeconds, execute: collapse)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: collapse)
     }
 
     /// Re-evaluates the timer after the dwell settings change: start tucking in a pinned flag
@@ -114,6 +141,7 @@ final class NotchHUD: ObservableObject {
     }
 
     func hideImmediately() {
+        guard activity == nil else { return }
         collapseWork?.cancel()
         orderOutWork?.cancel()
         isExpanded = false
@@ -140,6 +168,7 @@ final class NotchHUD: ObservableObject {
 
     @objc private func screenParametersChanged() {
         // Notch metrics are per-display; rebuild rather than stretch the old panel.
+        activity = nil
         hideImmediately()
         panel?.close()
         panel = nil

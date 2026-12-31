@@ -17,11 +17,13 @@ struct NotchGeometry {
 
     /// How far the black body stretches past the notch to make room for a flag.
     var wingWidth: CGFloat { flagSize + 26 }
+    /// How much further it stretches for the dictation indicator beside the flag.
+    var activityWidth: CGFloat { 30 }
     var flagSize: CGFloat { (notchHeight * 0.58).rounded() }
 
     /// The panel is sized for the widest state so it never has to resize mid-animation.
     var panelSize: CGSize {
-        CGSize(width: notchWidth + wingWidth * 2 + 24, height: notchHeight + 4)
+        CGSize(width: notchWidth + (wingWidth + activityWidth) * 2 + 24, height: notchHeight + 4)
     }
 
     var panelOrigin: CGPoint {

@@ -24,6 +24,8 @@
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LangKeys records your voice only while you hold a key to dictate, and transcribes it on this Mac.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 </dict>

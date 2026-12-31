@@ -5,6 +5,8 @@ let package = Package(
     name: "LangKeys",
     platforms: [.macOS(.v13)],
     targets: [
-        .executableTarget(name: "LangKeys", path: "Sources/LangKeys")
+        .target(name: "CohereASR", path: "Sources/CohereASR", exclude: ["LICENSE", "README.md"]),
+        .executableTarget(
+            name: "LangKeys", dependencies: ["CohereASR"], path: "Sources/LangKeys"),
     ]
 )

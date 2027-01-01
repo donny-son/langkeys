@@ -172,6 +172,9 @@ going. LangKeys asks the app in front where its cursor is, with the Accessibilit
 has; it reads positions, never the text. Apps that do not answer get the notch only, and password fields
 get no bubble. Turn it off in **Settings → Indicator**.
 
+While you dictate, the bubble also shows the words so far. They may still change: the text that goes in
+is worked out from the whole recording when you let go. This has its own switch in the same place.
+
 ## How it works
 
 `EventTapController` installs a listen-only `CGEvent` tap on `flagsChanged`, `keyDown`, and mouse

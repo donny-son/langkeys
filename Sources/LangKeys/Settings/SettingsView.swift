@@ -176,6 +176,10 @@ struct SettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+                Toggle("Show the words in it while I speak", isOn: $prefs.showsLiveText)
+                    .disabled(!prefs.showsCaretBubble)
+                    .padding(.top, 4)
             }
 
             Divider()

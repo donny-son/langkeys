@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.notchHUD.level = $0
             self?.caretBubble.level = $0
         }
+        Dictation.shared.onLiveText = { [weak self] in self?.caretBubble.text = $0 }
+        Dictation.shared.showsLiveText = { [weak self] in
+            Preferences.shared.showsLiveText && self?.caretBubble.placement == .placed
+        }
         caretBubble.onPlacementChange = { [weak self] in self?.showDictationInNotchIfNeeded() }
 
         // A pinned flag has to survive a display change, which forces the panel to be rebuilt.

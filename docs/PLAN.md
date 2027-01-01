@@ -36,16 +36,18 @@ Checked on macOS 27 (2026-12-31), by asking for the cursor of each kind of field
   screen reader mode. Until that is measured, those apps may show the notch only.
 - KakaoTalk, Notes, terminals and two displays need trying by hand.
 
-## 2. Text while speaking
+## 2. Text while speaking (built, being tried)
 
-The bubble grows to show the words so far. Bilingual transcribes the recording again every 0.6 s, and on
-an Apple silicon Mac a pass takes 0.2 to 0.3 s for up to 8 s of speech. The inserted text still comes
-from the whole recording.
+The bubble grows to show the words so far, on one line with the newest at the end. `Dictation/LiveText.swift`
+transcribes the recording again about every 0.6 s. The inserted text still comes from the whole recording.
 
-- Look at the last 28 s at most, and never start a pass while another one runs.
-- The final pass must not wait for a live one: cancel that first.
-- Drop the full stop at the end of live text, because the sentence goes on.
-- Needs step 1. Without a cursor to show it at, there is no live text.
+- A pass looks at the last 28 s at most, and the Mac is busy with it half of the time at most. A pass that
+  takes over 2 s ends the live text of that dictation; slow Macs, such as older Intel ones, are untested.
+- Letting go cancels a pass. Measured on an Apple silicon Mac: it stops within 0.17 s, and 0.12 s of that is
+  spent waiting for the last sound anyway.
+- There is no live text without a cursor to show it at, and none in password fields.
+- The first words appear after 1.3 to 1.5 s. Below a second of sound the model guesses.
+- `LangKeys --transcribe --live ko file.wav` plays a file at the speed of speech and prints each pass.
 
 ## 3. Finishing touches on the text
 

@@ -38,6 +38,11 @@ final class Preferences: ObservableObject {
         didSet { store(showsCaretBubble, "showCaretBubble") }
     }
 
+    /// The bubble also shows the words while they are being spoken.
+    @Published var showsLiveText: Bool {
+        didSet { store(showsLiveText, "showLiveText") }
+    }
+
     /// The flag stays out so the current input mode is always visible. When false it tucks
     /// back in after `flagDwellSeconds`.
     @Published var flagStaysVisible: Bool {
@@ -76,6 +81,7 @@ final class Preferences: ObservableObject {
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
         showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true
+        showsLiveText = defaults.object(forKey: "showLiveText") as? Bool ?? true
         flagStaysVisible = defaults.object(forKey: "flagStaysVisible") as? Bool ?? true
         flagDwellSeconds = defaults.object(forKey: "flagDwellSeconds") as? Double ?? 1.3
         showsMenuBarIcon = defaults.object(forKey: "showMenuBarIcon") as? Bool ?? true

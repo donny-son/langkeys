@@ -36,6 +36,11 @@ final class Dictation: ObservableObject {
     /// Reports how loud the microphone is, 0...1, while listening.
     var onLevel: ((Float) -> Void)?
 
+    /// Reports the words so far, while listening.
+    var onLiveText: ((String) -> Void)?
+    /// Whether the words so far can be seen anywhere; without that they are not worked out.
+    var showsLiveText: () -> Bool = { false }
+
     private struct Recording {
         let key: ModifierKey
         let source: InputSource
@@ -58,6 +63,7 @@ final class Dictation: ObservableObject {
     /// order it was spoken.
     private var lastTranscription: Task<Void, Never>?
     private var unfinished = 0
+    private var liveText: Task<Void, Never>?
 
     private init() {
         if #available(macOS 14, *) {
@@ -205,7 +211,27 @@ final class Dictation: ObservableObject {
         ticker = Timer.scheduledTimer(withTimeInterval: 1 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        startLiveText(language)
         return true
+    }
+
+    private func startLiveText(_ language: SpeechLanguage) {
+        guard #available(macOS 14, *), let loadTask else { return }
+        let microphone = microphone
+        let previous = lastTranscription
+        liveText = Task { [weak self] in
+            await previous?.value
+            guard let recognizer = try? await loadTask.value as? SpeechRecognizer else { return }
+            await LiveText.run(
+                recognizer: recognizer, language: language,
+                snapshot: {
+                    guard self?.showsLiveText() == true else { return nil }
+                    return microphone.snapshot(lastSeconds: LiveText.windowSeconds)
+                },
+                onText: { text in
+                    if !Task.isCancelled { self?.onLiveText?(text) }
+                })
+        }
     }
 
     private func tick() {
@@ -220,6 +246,7 @@ final class Dictation: ObservableObject {
 
     /// The key was let go: transcribe what was said and type it.
     func finish() {
+        let live = liveText
         guard let recording = takeRecording() else { return }
         guard let loadTask else {
             microphone.stop { _ in }
@@ -242,6 +269,8 @@ final class Dictation: ObservableObject {
             do {
                 let samples = await audio.first { _ in true } ?? []
                 await previous?.value
+                // Cancelled, so it stops at the next word.
+                await live?.value
                 if SpeechGate.hasSpeech(samples), #available(macOS 14, *),
                     let recognizer = try await loadTask.value as? SpeechRecognizer
                 {
@@ -270,6 +299,8 @@ final class Dictation: ObservableObject {
     private func takeRecording() -> Recording? {
         ticker?.invalidate()
         ticker = nil
+        liveText?.cancel()
+        liveText = nil
         defer { recording = nil }
         return recording
     }

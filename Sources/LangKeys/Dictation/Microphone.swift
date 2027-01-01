@@ -20,6 +20,11 @@ final class Microphone: @unchecked Sendable {
     /// Whether sound is arriving, which is when it makes sense to start talking.
     var isReceiving: Bool { lock.withLock { !samples.isEmpty } }
 
+    /// The end of what has been recorded so far.
+    func snapshot(lastSeconds: Int) -> [Float] {
+        lock.withLock { Array(samples.suffix(lastSeconds * Audio.sampleRate)) }
+    }
+
     func start(onFailure: @escaping @Sendable (Error) -> Void) {
         queue.async { [self] in
             lock.withLock {

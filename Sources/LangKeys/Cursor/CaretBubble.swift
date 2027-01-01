@@ -17,12 +17,24 @@ final class CaretBubble: ObservableObject {
     @Published fileprivate(set) var activity: Dictation.Activity?
     @Published fileprivate(set) var isShown = false
     @Published var level: Float = 0
+    /// The words of a dictation so far.
+    @Published var text = "" {
+        didSet { if text != oldValue { updateTextWidth() } }
+    }
+    @Published fileprivate(set) var textWidth: CGFloat = 0
+    /// From the left edge of the panel. The bubble moves inside it, so that growing and making
+    /// room at the edge of the screen are one movement.
+    @Published fileprivate(set) var offset: CGFloat = 0
 
     private(set) var placement = Placement.unknown
     /// During a dictation, when it becomes known whether there is a place for the bubble.
     var onPlacementChange: (() -> Void)?
 
+    static let maxTextWidth: CGFloat = 320
+    static let textFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    /// The bubble without text, and the panel, which has room for the widest one.
     private static let size = CGSize(width: 96, height: 34)
+    private static let panelSize = CGSize(width: size.width + maxTextWidth, height: size.height)
     private static let switchSeconds: TimeInterval = 1.1
     private static let followInterval: TimeInterval = 0.2
 
@@ -32,6 +44,7 @@ final class CaretBubble: ObservableObject {
     private var hideWork: DispatchWorkItem?
     private var orderOutWork: DispatchWorkItem?
     private var isLocating = false
+    private var lastPlace: CaretLocator.Place?
     /// Goes up with every new thing to show, so a late answer cannot bring back an old one.
     private var generation = 0
 
@@ -48,6 +61,8 @@ final class CaretBubble: ObservableObject {
     /// A dictation goes on: the bubble stays at the cursor, wherever that moves, until `end`.
     func show(activity: Dictation.Activity, flag: String) {
         if activity != .listening { level = 0 }
+        // While the whole recording is being transcribed, the words stay.
+        if activity == .opening || activity == .failed { text = "" }
         if self.activity == nil {
             begin(flag: flag)
             let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in
@@ -72,6 +87,7 @@ final class CaretBubble: ObservableObject {
     private func begin(flag: String) {
         end()
         self.flag = flag
+        text = ""
         isLocating = false
         locate()
     }
@@ -94,7 +110,8 @@ final class CaretBubble: ObservableObject {
         let old = placement
         if let place, let screen = Self.screen(of: place) {
             placement = .placed
-            showPanel(at: Self.origin(for: place, in: screen))
+            lastPlace = place
+            showPanel(for: place, in: screen)
         } else {
             placement = .none
             hidePanel(keepsActivity: true)
@@ -115,7 +132,9 @@ final class CaretBubble: ObservableObject {
 
     /// Above the cursor, because macOS puts its own input source sign and the candidates of the
     /// Japanese and Chinese input methods below it.
-    static func origin(for place: CaretLocator.Place, in screen: CGRect) -> CGPoint {
+    static func origin(
+        for place: CaretLocator.Place, width: CGFloat, in screen: CGRect
+    ) -> CGPoint {
         var point: CGPoint
         switch place {
         case .caret(let caret):
@@ -128,14 +147,26 @@ final class CaretBubble: ObservableObject {
             // A whole document: inside, at its lower left.
             point = CGPoint(x: field.minX + 8, y: field.minY + 8)
         }
-        point.x = min(max(point.x, screen.minX), screen.maxX - size.width)
+        point.x = min(max(point.x, screen.minX), screen.maxX - width)
         point.y = min(max(point.y, screen.minY), screen.maxY - size.height)
         return point
     }
 
     // MARK: - Panel
 
-    private func showPanel(at origin: CGPoint) {
+    private func updateTextWidth() {
+        let width = (text as NSString).size(withAttributes: [.font: Self.textFont]).width
+        textWidth = min(ceil(width) + 1, Self.maxTextWidth)
+        if text.isEmpty { textWidth = 0 }
+        if isShown, let place = lastPlace, let screen = Self.screen(of: place) {
+            showPanel(for: place, in: screen)
+        }
+    }
+
+    private func showPanel(for place: CaretLocator.Place, in screen: CGRect) {
+        let wanted = Self.origin(for: place, width: Self.size.width + textWidth, in: screen)
+        let origin = Self.origin(for: place, width: Self.panelSize.width, in: screen)
+        if offset != wanted.x - origin.x { offset = wanted.x - origin.x }
         orderOutWork?.cancel()
         let panel = panel ?? makePanel()
         self.panel = panel
@@ -154,9 +185,9 @@ final class CaretBubble: ObservableObject {
     }
 
     private func makePanel() -> OverlayPanel {
-        let panel = OverlayPanel(contentRect: NSRect(origin: .zero, size: Self.size))
+        let panel = OverlayPanel(contentRect: NSRect(origin: .zero, size: Self.panelSize))
         let host = NSHostingView(rootView: CaretBubbleView(bubble: self))
-        host.frame = NSRect(origin: .zero, size: Self.size)
+        host.frame = NSRect(origin: .zero, size: Self.panelSize)
         panel.contentView = host
         return panel
     }
@@ -174,6 +205,7 @@ private struct CaretBubbleView: View {
                 DictationIndicator(activity: activity, level: CGFloat(bubble.level))
                     .frame(width: 22)
             }
+            if !bubble.text.isEmpty { words }
         }
         .padding(.horizontal, 8)
         .frame(height: 26)
@@ -184,7 +216,29 @@ private struct CaretBubbleView: View {
         .opacity(bubble.isShown ? 1 : 0)
         .animation(.easeOut(duration: 0.14), value: bubble.isShown)
         .animation(.easeOut(duration: 0.14), value: bubble.activity == nil)
+        .animation(.easeOut(duration: 0.18), value: bubble.textWidth)
         .padding(4)
+        .offset(x: bubble.offset)
+        .animation(.easeOut(duration: 0.18), value: bubble.offset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// One line. When it is full the newest words stay and the oldest fade out on the left.
+    private var words: some View {
+        let isFull = bubble.textWidth >= CaretBubble.maxTextWidth
+        return Text(bubble.text)
+            .font(Font(CaretBubble.textFont))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(width: bubble.textWidth, alignment: isFull ? .trailing : .leading)
+            .clipped()
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(isFull ? 0 : 1), location: 0),
+                        .init(color: .black, location: 0.12),
+                    ], startPoint: .leading, endPoint: .trailing))
+            .padding(.trailing, 4)
     }
 }

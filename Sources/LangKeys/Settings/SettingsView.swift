@@ -24,6 +24,8 @@ struct SettingsView: View {
                     .tabItem { Label("Keys", systemImage: "keyboard") }
                 dictationTab
                     .tabItem { Label("Dictation", systemImage: "mic") }
+                DictionaryView()
+                    .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
                 indicatorTab
                     .tabItem { Label("Indicator", systemImage: "rectangle.topthird.inset.filled") }
                 generalTab

@@ -49,6 +49,23 @@ final class Preferences: ObservableObject {
         didSet { store(mixedKeys.map { String($0.rawValue) }.sorted(), "mixedKeys") }
     }
 
+    /// The user's own words.
+    @Published var dictionary: [LexiconEntry] {
+        didSet {
+            if let data = try? JSONEncoder().encode(dictionary) { store(data, "dictionary") }
+        }
+    }
+
+    /// Built-in words that are turned off, by `LexiconPreset.id`.
+    @Published var disabledWords: Set<String> {
+        didSet { store(disabledWords.sorted(), "disabledWords") }
+    }
+
+    /// "Heart emoji" is written as one.
+    @Published var writesEmoji: Bool {
+        didSet { store(writesEmoji, "writeEmoji") }
+    }
+
     /// A flag animates out of the notch on every switch.
     @Published var showsNotchHUD: Bool {
         didSet { store(showsNotchHUD, "showNotchHUD") }
@@ -112,6 +129,11 @@ final class Preferences: ObservableObject {
         mixedKeys = Set(
             (defaults.stringArray(forKey: "mixedKeys") ?? [])
                 .compactMap { Int64($0).flatMap(ModifierKey.init(rawValue:)) })
+        dictionary =
+            defaults.data(forKey: "dictionary")
+            .flatMap { try? JSONDecoder().decode([LexiconEntry].self, from: $0) } ?? []
+        disabledWords = Set(defaults.stringArray(forKey: "disabledWords") ?? [])
+        writesEmoji = defaults.object(forKey: "writeEmoji") as? Bool ?? true
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
         showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true

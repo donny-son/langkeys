@@ -62,25 +62,25 @@ one does.
   autorelease pool, as in Bilingual. 60 passes now stay under 70 MB instead of reaching 510. It needs macOS 15;
   on macOS 14 live text may still use more memory the longer it runs.
 
-## 4. Dictionary
+## 4. Dictionary and emoji by voice (built, being tried)
 
-What a word is written as: "쿠버네티스" becomes "Kubernetes", "느낌표" becomes "!". Of everything in
-Bilingual, this probably improves the text most.
+Bilingual's dictionary with its tests, in `Sources/LangKeys/Dictionary` (its README says what was changed). The
+Dictionary tab has the user's own words, the built-in ones with a switch each, and import and export as
+`spoken -> written` lines. It applies to live and inserted text, for the languages of the mapped keys.
 
-- Bring over `Lexicon.swift` with its tests. It needs only Foundation, `Language.swift` and the emoji
-  catalog. `SpeechLanguage` here has to be matched to its `Language`.
-- Settings get a Dictionary tab: the user's own lines, and the built-in ones with a switch each.
-- It applies to the languages of the mapped keys, on live and on inserted text.
-- Import and export as `spoken -> written` lines, which Bilingual reads too. That also moves a dictionary
-  from phone to Mac without an account or a server.
-- Later: correct a word in place. Select it, press a shortcut, type it correctly in the bubble, and it is
-  replaced and added (`Correction.swift`).
+- Emoji by voice came with it: about 1,800 in each language, 2 MB of memory for two languages.
+- The built-in words are on by default, as in Bilingual, so "comma" writes ",".
 
-## 5. Emoji and saved phrases
+**Later**
 
-- **Emoji by voice:** "하트 이모지", "heart emoji". Comes with the dictionary, about 1,800 emoji in 14
-  languages. The table adds about 0.8 MB of source.
-- **Saved phrases:** an address, an email, a reply. A list in the menu, inserted like a dictation.
+- Correct a word in place: select it, press a shortcut, type it correctly in the bubble, and it is replaced
+  and added (`Correction.swift`).
+- Rewriting a built-in word. The user's own line with the same spoken word already wins over it.
+- The built-in Chinese words are in simplified characters, so they do not match for a Traditional keyboard.
+
+## 5. Saved phrases
+
+An address, an email, a reply. A list in the menu, inserted like a dictation.
 
 ## Staying behind
 

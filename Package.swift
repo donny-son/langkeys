@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "CohereASR", path: "Sources/CohereASR", exclude: ["LICENSE", "README.md"]),
         .executableTarget(
-            name: "LangKeys", dependencies: ["CohereASR"], path: "Sources/LangKeys"),
+            name: "LangKeys", dependencies: ["CohereASR"], path: "Sources/LangKeys",
+            exclude: ["Dictionary/README.md"]),
     ]
 )

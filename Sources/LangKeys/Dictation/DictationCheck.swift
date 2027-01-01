@@ -37,6 +37,9 @@ enum DictationCheck {
                             Double(samples.count) / Double(Audio.sampleRate),
                             Date().timeIntervalSince(started), SpeechGate.hasSpeech(samples) ? 1 : 0,
                             text))
+                    let written = Lexicon(languages: UserDictionary.languages(tags: languages.map(\.model.rawValue)))
+                        .apply(text)
+                    if written != text { print("  with the built-in dictionary: \(written)") }
                 }
                 exit(0)
             } catch {

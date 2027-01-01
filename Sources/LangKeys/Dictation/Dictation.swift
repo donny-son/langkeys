@@ -235,6 +235,7 @@ final class Dictation: ObservableObject {
         guard #available(macOS 14, *), let loadTask else { return }
         let microphone = microphone
         let previous = lastTranscription
+        let lexicon = UserDictionary.lexicon()
         liveText = Task { [weak self] in
             await previous?.value
             guard let recognizer = try? await loadTask.value as? SpeechRecognizer else { return }
@@ -245,7 +246,7 @@ final class Dictation: ObservableObject {
                     return microphone.snapshot(lastSeconds: LiveText.windowSeconds)
                 },
                 onText: { text in
-                    if !Task.isCancelled { self?.onLiveText?(text) }
+                    if !Task.isCancelled { self?.onLiveText?(lexicon.apply(text)) }
                 })
         }
     }
@@ -295,6 +296,8 @@ final class Dictation: ObservableObject {
                     if !Preferences.shared.endsWithFullStop {
                         text = SpeechLanguage.withoutFinalStop(text)
                     }
+                    // After that, so that a full stop said out loud is still written.
+                    text = UserDictionary.lexicon().apply(text)
                     if !text.isEmpty {
                         TextInserter.insert(text)
                         isInserted = true

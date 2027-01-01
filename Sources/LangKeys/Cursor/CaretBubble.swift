@@ -305,7 +305,7 @@ private struct CaretBubbleView: View {
     /// One line. When it is full the newest words stay and the oldest fade out on the left.
     private var words: some View {
         let isFull = bubble.textWidth >= CaretBubble.maxTextWidth
-        return Text(bubble.text)
+        return Text(bubble.text.replacingOccurrences(of: "\n", with: "↵"))
             .font(Font(CaretBubble.textFont))
             .foregroundStyle(.white)
             .lineLimit(1)

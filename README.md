@@ -189,6 +189,22 @@ In **Settings → Dictation**:
 - **Mixed**, per key: the model works out the language itself. Longer sentences come out mixed either way;
   this keeps short phrases like "그거 완전 nice 하네요" from becoming "나이스".
 
+## Dictionary
+
+**Settings → Dictionary** holds words that dictation should write differently:
+
+- **Your words:** 쿠버네티스 → Kubernetes. Only whole words are replaced, and a Korean particle stays:
+  쿠버네티스를 becomes Kubernetes를.
+- **Built-in words:** "느낌표" or "exclamation mark" writes "!", "줄 바꿈" or "new line" starts a line. Each one
+  has a switch.
+- **Emoji by name:** "하트 이모지" or "heart emoji" writes ❤️. "Heart" alone stays a word.
+
+**Import & Export** moves words as lines of `spoken -> written`, through the clipboard or a text file. The
+phone app [Bilingual](https://github.com/douinc/bilingual-source) reads the same lines, but cannot export its own yet. It can also copy
+a prompt that asks your AI assistant for the names and terms you use.
+
+Run `scripts/test-dictionary.sh` after changing it.
+
 ## At the notch
 
 Bring the pointer to the notch and it grows into a small panel with the current input source and a
@@ -236,4 +252,6 @@ Window and notch geometry (`NotchShape`, `NotchGeometry`, `NotchPanel`) are adap
 ## License
 
 [GPL-3.0](LICENSE). `Sources/CohereASR` comes from FluidAudio under the
-[Apache License 2.0](Sources/CohereASR/LICENSE).
+[Apache License 2.0](Sources/CohereASR/LICENSE), and the dictionary from
+[Bilingual](https://github.com/douinc/bilingual-source). Emoji names are from Unicode CLDR, under the
+[Unicode License](https://www.unicode.org/license.txt).

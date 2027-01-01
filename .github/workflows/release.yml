@@ -33,6 +33,9 @@ jobs:
           fi
           echo "version=$plist_version" >> "$GITHUB_OUTPUT"
 
+      - name: Test the dictionary
+        run: ./scripts/test-dictionary.sh
+
       - name: Import the Developer ID certificate
         env:
           CERTIFICATE_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 }}

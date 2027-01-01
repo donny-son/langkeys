@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var selectionObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppBuild.quitOther()
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.imagePosition = .imageLeft
 
@@ -67,7 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyPreferences()
         startTapOrWaitForPermission()
         pinCurrentFlagIfNeeded()
-        Updater.shared.start()
+        // A release would replace the build being tried.
+        if !AppBuild.isStaging { Updater.shared.start() }
 
         // With no menu bar icon there is nothing to click, so open settings on launch.
         if !Preferences.shared.showsMenuBarIcon {
@@ -248,10 +251,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             button.title = ""
             button.image = NSImage(
-                systemSymbolName: "keyboard", accessibilityDescription: "LangKeys")
+                systemSymbolName: "keyboard", accessibilityDescription: AppBuild.name)
         }
 
-        button.toolTip = current.map { "LangKeys — \($0.name)" } ?? "LangKeys"
+        if AppBuild.isStaging {
+            let title = NSMutableAttributedString(attributedString: button.attributedTitle)
+            title.append(
+                NSAttributedString(
+                    string: " STG",
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: 9, weight: .heavy),
+                        .foregroundColor: NSColor.systemRed,
+                    ]))
+            button.attributedTitle = title
+        }
+
+        button.toolTip = current.map { "\(AppBuild.name) — \($0.name)" } ?? AppBuild.name
         button.appearsDisabled = !AXIsProcessTrusted() || !Preferences.shared.isEnabled
     }
 
@@ -267,6 +282,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 action: #selector(openAccessibilitySettings), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
+            menu.addItem(.separator())
+        }
+
+        if AppBuild.isStaging {
+            menu.addItem(disabledItem("\(AppBuild.name) \(AppBuild.version)"))
             menu.addItem(.separator())
         }
 
@@ -320,10 +340,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             action: #selector(checkForUpdates), keyEquivalent: "")
         updates.target = self
         updates.isEnabled = !Updater.shared.isBusy
-        menu.addItem(updates)
+        if !AppBuild.isStaging { menu.addItem(updates) }
 
         let quit = NSMenuItem(
-            title: "Quit LangKeys", action: #selector(NSApplication.terminate(_:)),
+            title: "Quit \(AppBuild.name)", action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q")
         menu.addItem(quit)
     }

@@ -76,6 +76,7 @@ final class Preferences: ObservableObject {
     }
 
     private init() {
+        AppBuild.copyReleaseSettings(to: defaults)
         isEnabled = defaults.object(forKey: "enabled") as? Bool ?? true
         isDictationEnabled = defaults.bool(forKey: "dictationEnabled")
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true

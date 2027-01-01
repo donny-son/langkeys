@@ -23,6 +23,8 @@ struct NotchHUDView: View {
             : CGSize(width: geometry.notchWidth + wing, height: geometry.notchHeight)
     }
 
+    private var tapeHeight: CGFloat { showsFlag ? geometry.tapeHeight : 0 }
+
     private var showsFlag: Bool { hud.isExpanded || hud.isOpen }
 
     /// Middle of the row below the notch, measured from where the flag is when closed.
@@ -62,7 +64,12 @@ struct NotchHUDView: View {
                 topCornerRadius: hud.isOpen ? 10 : 6, bottomCornerRadius: hud.isOpen ? 24 : 13
             )
                 .fill(.black)
-                .frame(width: bodySize.width, height: bodySize.height)
+                .overlay(alignment: .bottom) { tape }
+                .clipShape(
+                    NotchShape(
+                        topCornerRadius: hud.isOpen ? 10 : 6,
+                        bottomCornerRadius: hud.isOpen ? 24 : 13))
+                .frame(width: bodySize.width, height: bodySize.height + tapeHeight)
                 .shadow(color: .black.opacity(hud.isOpen ? 0.35 : 0), radius: 10, y: 4)
                 .offset(x: bodyOffset)
                 .animation(bodySpring, value: hud.isExpanded)
@@ -95,6 +102,20 @@ struct NotchHUDView: View {
         .frame(
             width: geometry.panelSize.width, height: geometry.panelSize.height, alignment: .top)
     }
+
+    /// Says that this is a staging build.
+    private var tape: some View {
+        Text("STAGING")
+            .font(.system(size: 8, weight: .heavy))
+            .kerning(1.5)
+            .foregroundStyle(.white)
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+            .frame(height: tapeHeight)
+            .background(.red)
+            .opacity(tapeHeight > 0 ? 1 : 0)
+    }
+
     /// Name and button of the open panel; the flag beside them is the one from the wing.
     private var openRow: some View {
         HStack(spacing: 10) {

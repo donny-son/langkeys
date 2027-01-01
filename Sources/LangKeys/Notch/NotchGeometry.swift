@@ -21,6 +21,9 @@ struct NotchGeometry {
     var activityWidth: CGFloat { 30 }
     var flagSize: CGFloat { (notchHeight * 0.58).rounded() }
 
+    /// The red tape of a staging build hangs below the body, because a real notch would hide it.
+    var tapeHeight: CGFloat { AppBuild.isStaging ? 12 : 0 }
+
     /// The body when the pointer has opened it: the notch, with a row below it.
     var openRowHeight: CGFloat { 54 }
     var openSize: CGSize {
@@ -44,8 +47,8 @@ struct NotchGeometry {
 
     var openFrame: CGRect {
         CGRect(
-            x: screen.frame.midX - openSize.width / 2, y: screen.frame.maxY - openSize.height,
-            width: openSize.width, height: openSize.height)
+            x: screen.frame.midX - openSize.width / 2, y: screen.frame.maxY - openSize.height - tapeHeight,
+            width: openSize.width, height: openSize.height + tapeHeight)
     }
 
     var panelOrigin: CGPoint {

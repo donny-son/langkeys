@@ -1,15 +1,21 @@
 #!/bin/bash
-# Builds LangKeys.app.
-#   (no flag)   build/LangKeys.app, ad-hoc signed
+# Builds LangKeys. Everything but --release makes "LangKeys Staging": its own name, red-striped
+# icon, identifier and settings, so it never gets mixed up with the real app or replaces it.
+#   (no flag)   build/LangKeys Staging.app
 #   --install   also copy it into /Applications and launch it
-#   --dmg       also package it as build/LangKeys-<version>.dmg (ad-hoc, local use only)
-#   --release   Developer ID sign + notarize + staple, ready to hand to other people
+#   --dmg       also package it as build/LangKeys-Staging-<version>.dmg (local use only)
+#   --release   LangKeys itself: Developer ID sign + notarize + staple, ready to hand out
 set -euo pipefail
 
 cd "$(dirname "$0")"
-APP="build/LangKeys.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
 MODE="${1:-}"
+if [[ "$MODE" == "--release" ]]; then
+  NAME="LangKeys"
+else
+  NAME="LangKeys Staging"
+fi
+APP="build/$NAME.app"
 
 # A universal build is driven by Xcode's build system, so it needs full Xcode selected, not
 # just the Command Line Tools. Asking xcodebuild is the test that keeps working: probing for
@@ -38,6 +44,16 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/LangKeys"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+if [[ "$MODE" != "--release" ]]; then
+  cp Resources/AppIcon-Staging.icns "$APP/Contents/Resources/AppIcon.icns"
+  # A plus after the commit means there were changes on top of it.
+  COMMIT="$(git rev-parse --short HEAD)$([[ -z "$(git status --porcelain)" ]] || echo +)"
+  /usr/libexec/PlistBuddy \
+    -c "Set :CFBundleIdentifier so.dou.langkeys.staging" \
+    -c "Set :CFBundleName $NAME" -c "Set :CFBundleDisplayName $NAME" \
+    -c "Set :CFBundleShortVersionString $VERSION-staging" \
+    -c "Add :LangKeysCommit string $COMMIT" "$APP/Contents/Info.plist"
+fi
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 # The dictation pipeline is FluidAudio's, and its license asks to come along.
 cp Sources/CohereASR/LICENSE "$APP/Contents/Resources/FluidAudio-LICENSE.txt"
@@ -46,10 +62,10 @@ make_dmg() {
   local dmg="$1" stage="build/dmg"
   rm -rf "$stage" "$dmg"
   mkdir -p "$stage"
-  cp -R "$APP" "$stage/LangKeys.app"
+  cp -R "$APP" "$stage/$NAME.app"
   # The Applications symlink is what makes the window a drag-to-install target.
   ln -s /Applications "$stage/Applications"
-  hdiutil create -volname "LangKeys" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
+  hdiutil create -volname "$NAME" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
   rm -rf "$stage"
 }
 
@@ -138,23 +154,29 @@ if [[ "$MODE" == "--release" ]]; then
   exit 0
 fi
 
-# Ad-hoc signature with a stable identifier so macOS keeps the Accessibility grant
-# across rebuilds instead of asking again every time.
-codesign --force --sign - --entitlements Resources/LangKeys.entitlements \
-  --identifier so.dou.langkeys "$APP"
+# macOS ties the Accessibility grant to the certificate, so a build signed with one keeps it
+# across rebuilds. Ad-hoc signed, every build counts as another app and has to be allowed again.
+IDENTITY="${LANGKEYS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
+  | grep "Apple Development" | head -1 | awk '{print $2}' || true)}"
+if [[ -z "$IDENTITY" ]]; then
+  echo "==> No Apple Development certificate: signing ad hoc, so macOS will ask for permissions again"
+  IDENTITY="-"
+fi
+codesign --force --sign "$IDENTITY" --entitlements Resources/LangKeys.entitlements \
+  --identifier so.dou.langkeys.staging "$APP"
 
 if [[ "$MODE" == "--dmg" ]]; then
-  DMG="build/LangKeys-$VERSION.dmg"
+  DMG="build/LangKeys-Staging-$VERSION.dmg"
   echo "==> Packaging $DMG"
   make_dmg "$DMG"
   echo "==> Done: $DMG"
-  echo "    Ad-hoc signed — use ./build.sh --release to make one others can open."
+  echo "    Not notarized — use ./build.sh --release to make one others can open."
 elif [[ "$MODE" == "--install" ]]; then
   echo "==> Installing to /Applications"
   pkill -x LangKeys || true
-  rm -rf /Applications/LangKeys.app
-  cp -R "$APP" /Applications/LangKeys.app
-  open /Applications/LangKeys.app
+  rm -rf "/Applications/$NAME.app"
+  cp -R "$APP" "/Applications/$NAME.app"
+  open "/Applications/$NAME.app"
   echo "==> Running from /Applications"
 else
   echo "==> Done: $APP"

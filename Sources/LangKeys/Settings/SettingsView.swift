@@ -235,13 +235,19 @@ struct SettingsView: View {
 
             Divider()
 
-            updates
+            if AppBuild.isStaging {
+                Text("Version \(AppBuild.version). Staging builds do not update themselves.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                updates
+            }
 
             Spacer()
 
             HStack {
                 Spacer()
-                Button("Quit LangKeys", action: onQuit)
+                Button("Quit \(AppBuild.name)", action: onQuit)
             }
         }
         .padding(16)

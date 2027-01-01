@@ -20,8 +20,7 @@ notch on each switch.
 Then grant **System Settings → Privacy & Security → Accessibility → LangKeys**. The app polls
 every two seconds, so it starts working as soon as the toggle flips.
 
-Ad-hoc signed builds lose that grant whenever the binary changes, so expect to re-approve after a
-rebuild.
+`build.sh` makes a separate app, **LangKeys Staging**; see [Staging builds](#staging-builds).
 
 ## Use
 
@@ -58,7 +57,7 @@ The model is [Cohere Transcribe 2.0 Nano](https://huggingface.co/douinc/cohere-t
 sentence on Apple silicon. To try it on recordings:
 
 ```sh
-./build/LangKeys.app/Contents/MacOS/LangKeys --transcribe ko clip.wav
+"./build/LangKeys Staging.app/Contents/MacOS/LangKeys" --transcribe ko clip.wav
 ```
 
 ## Languages
@@ -121,8 +120,7 @@ Updates…** in the menu asks immediately. Turn the daily check off in **Setting
 An update is only installed if it is signed by the same Developer ID team as the copy already
 running *and* passes Gatekeeper, which means Apple notarized it. HTTPS proves the download came
 from GitHub, not that it deserves to replace your app — the signature check is what does that.
-A locally built (ad-hoc signed) LangKeys has no identity to compare against, so it declines to
-update itself; download a release build to get updates.
+[Staging builds](#staging-builds) do not check for updates.
 
 ## Releasing
 
@@ -141,12 +139,30 @@ secrets: `DEVELOPER_ID_CERTIFICATE_P12` (base64 of the exported .p12), its
 `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. `./build.sh --release` produces the same two files
 locally.
 
+## Staging builds
+
+Every build but `--release` makes **LangKeys Staging**, so it is clear which one is running:
+
+- a red strip on the app icon, red tape on the notch, and a red `STG` in the menu bar
+- its version and commit at the top of the menu and in **Settings → General**, such as
+  `2.0-staging (6d4c81a+)`; the plus means changes that were not committed
+- its own identifier (`so.dou.langkeys.staging`), so it installs beside the release and never replaces
+  it. It starts with a copy of the release's settings and keeps its own from then on; the speech model
+  is shared.
+
+Only one of the two runs: opening one quits the other. Staging builds do not update themselves.
+
+They are signed with the first Apple Development certificate in the keychain, which lets macOS keep the
+Accessibility and microphone permissions across rebuilds. Pick another with `LANGKEYS_SIGN_IDENTITY`.
+Without a certificate the build is signed ad hoc, and macOS asks again after every build.
+
 ## Build options
 
 ```sh
-./build.sh               # just build build/LangKeys.app
-./build.sh --dmg         # ad-hoc signed DMG, for your own machines
-./build.sh --release     # Developer ID + notarized DMG, for handing to other people
+./build.sh               # build/LangKeys Staging.app
+./build.sh --install     # also install it in /Applications and open it
+./build.sh --dmg         # staging DMG, for your own machines
+./build.sh --release     # LangKeys itself: Developer ID + notarized DMG, for other people
 ```
 
 Builds are universal (arm64 + x86_64) when full Xcode is installed. With only the Command Line
@@ -187,7 +203,7 @@ re-arms itself if macOS disables it.
 Preview the notch HUD without pressing anything:
 
 ```sh
-./build/LangKeys.app/Contents/MacOS/LangKeys --preview-notch
+"./build/LangKeys Staging.app/Contents/MacOS/LangKeys" --preview-notch
 ```
 
 Window and notch geometry (`NotchShape`, `NotchGeometry`, `NotchPanel`) are adapted from
@@ -200,7 +216,7 @@ Window and notch geometry (`NotchShape`, `NotchGeometry`, `NotchPanel`) are adap
 ## Notes
 
 - Swap the app icon for any emoji: `swift scripts/make-icon.swift 🐙 && ./build.sh --install`
-- Mappings live in `UserDefaults` under `so.dou.langkeys`.
+- Mappings live in `UserDefaults` under `so.dou.langkeys` (`so.dou.langkeys.staging` for staging builds).
 - Requires macOS 13+ (14+ for dictation).
 
 ## License

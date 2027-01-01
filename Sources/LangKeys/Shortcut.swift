@@ -10,6 +10,8 @@ struct Shortcut: Equatable {
     /// "W" for word. Window managers such as Rectangle leave it free.
     static let correction = Shortcut(keyCode: kVK_ANSI_W, modifiers: controlKey | optionKey)
 
+    static let phrases = Shortcut(keyCode: kVK_ANSI_S, modifiers: controlKey | optionKey)
+
     init(keyCode: Int, modifiers: Int) {
         self.keyCode = keyCode
         self.modifiers = modifiers
@@ -52,9 +54,15 @@ struct Shortcut: Equatable {
 final class GlobalShortcut {
     var onPress: (() -> Void)?
 
+    private let id: UInt32
     private var shortcut: Shortcut?
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
+
+    /// The ids of two shortcuts have to differ.
+    init(id: UInt32) {
+        self.id = id
+    }
 
     func set(_ new: Shortcut?) {
         guard new != shortcut else { return }
@@ -64,7 +72,7 @@ final class GlobalShortcut {
         guard let new else { return }
         installHandler()
         RegisterEventHotKey(
-            UInt32(new.keyCode), UInt32(new.modifiers), EventHotKeyID(signature: 0x4C61_6E67, id: 1),
+            UInt32(new.keyCode), UInt32(new.modifiers), EventHotKeyID(signature: 0x4C61_6E67, id: id),
             GetApplicationEventTarget(), 0, &hotKey)
     }
 
@@ -74,9 +82,16 @@ final class GlobalShortcut {
             eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, context in
-                guard let context else { return noErr }
-                Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue().onPress?()
+            { _, event, context in
+                guard let context else { return OSStatus(eventNotHandledErr) }
+                let shortcut = Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue()
+                var pressed = EventHotKeyID()
+                GetEventParameter(
+                    event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                    MemoryLayout<EventHotKeyID>.size, nil, &pressed)
+                // Every shortcut hears of all of them.
+                guard pressed.id == shortcut.id else { return OSStatus(eventNotHandledErr) }
+                shortcut.onPress?()
                 return noErr
             }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }

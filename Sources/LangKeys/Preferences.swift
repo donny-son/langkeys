@@ -71,6 +71,16 @@ final class Preferences: ObservableObject {
         didSet { store(correctionShortcut?.stored ?? [], "correctionShortcut") }
     }
 
+    /// Text the user writes often, in the order of the list.
+    @Published var phrases: [String] {
+        didSet { store(phrases, "phrases") }
+    }
+
+    /// Opens the list of phrases. Nil when turned off.
+    @Published var phrasesShortcut: Shortcut? {
+        didSet { store(phrasesShortcut?.stored ?? [], "phrasesShortcut") }
+    }
+
     /// A flag animates out of the notch on every switch.
     @Published var showsNotchHUD: Bool {
         didSet { store(showsNotchHUD, "showNotchHUD") }
@@ -142,6 +152,9 @@ final class Preferences: ObservableObject {
         correctionShortcut =
             (defaults.array(forKey: "correctionShortcut") as? [Int]).map(Shortcut.init(stored:))
             ?? .correction
+        phrases = defaults.stringArray(forKey: "phrases") ?? []
+        phrasesShortcut =
+            (defaults.array(forKey: "phrasesShortcut") as? [Int]).map(Shortcut.init(stored:)) ?? .phrases
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
         showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true

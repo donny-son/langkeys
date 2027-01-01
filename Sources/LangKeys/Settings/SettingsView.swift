@@ -1,6 +1,14 @@
 import SwiftUI
 
+/// Which tab is open, so that a menu can open a certain one.
+final class SettingsTab: ObservableObject {
+    enum Tab { case keys, dictation, dictionary, phrases, indicator, general }
+    static let shared = SettingsTab()
+    @Published var selected = Tab.keys
+}
+
 struct SettingsView: View {
+    @ObservedObject var tab = SettingsTab.shared
     @ObservedObject var prefs = Preferences.shared
     @ObservedObject var updater = Updater.shared
     @ObservedObject var dictation = Dictation.shared
@@ -19,17 +27,25 @@ struct SettingsView: View {
                     .padding([.horizontal, .top], 14)
             }
 
-            TabView {
+            TabView(selection: $tab.selected) {
                 keysTab
                     .tabItem { Label("Keys", systemImage: "keyboard") }
+                    .tag(SettingsTab.Tab.keys)
                 dictationTab
                     .tabItem { Label("Dictation", systemImage: "mic") }
+                    .tag(SettingsTab.Tab.dictation)
                 DictionaryView()
                     .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+                    .tag(SettingsTab.Tab.dictionary)
+                PhrasesView()
+                    .tabItem { Label("Phrases", systemImage: "text.quote") }
+                    .tag(SettingsTab.Tab.phrases)
                 indicatorTab
                     .tabItem { Label("Indicator", systemImage: "rectangle.topthird.inset.filled") }
+                    .tag(SettingsTab.Tab.indicator)
                 generalTab
                     .tabItem { Label("General", systemImage: "gearshape") }
+                    .tag(SettingsTab.Tab.general)
             }
             .padding(14)
         }

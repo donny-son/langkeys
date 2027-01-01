@@ -209,6 +209,12 @@ a prompt that asks your AI assistant for the names and terms you use.
 
 Run `scripts/test-dictionary.sh` after changing it.
 
+## Saved phrases
+
+An address, an email, a reply: add them in **Settings → Phrases**, press ⌃⌥S in any app and pick one with the
+arrows or its number. It is pasted like a dictation, with the same **Undo** button. The list is also in the
+menu bar menu, and the shortcut can be changed or turned off.
+
 ## At the notch
 
 Bring the pointer to the notch and it grows into a small panel with the current input source and a

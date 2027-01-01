@@ -6,7 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let notchHUD = NotchHUD()
     private let caretBubble = MainActor.assumeIsolated { CaretBubble() }
     private let corrector = MainActor.assumeIsolated { WordCorrector() }
-    private let correctionShortcut = GlobalShortcut()
+    private let correctionShortcut = GlobalShortcut(id: 1)
+    private let phraseMenu = MainActor.assumeIsolated { PhraseMenu() }
+    private let phrasesShortcut = GlobalShortcut(id: 2)
     /// The dictation being shown, to move it to the notch when there is no text cursor.
     private var shownDictation: (activity: Dictation.Activity, flag: String, side: NotchSide)?
     private let settingsController = SettingsWindowController()
@@ -44,9 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.notchHUD.level = $0
             self?.caretBubble.level = $0
         }
-        Dictation.shared.onInserted = { [weak self] in
+        let offerUndo = { [weak self] in
             guard Preferences.shared.offersUndo, Preferences.shared.showsCaretBubble else { return }
-            self?.caretBubble.offerUndo { TextInserter.undo() }
+            MainActor.assumeIsolated { self?.caretBubble.offerUndo { TextInserter.undo() } }
+        }
+        Dictation.shared.onInserted = offerUndo
+        phraseMenu.onInserted = offerUndo
+        phraseMenu.onEdit = { [weak self] in
+            SettingsTab.shared.selected = .phrases
+            self?.settingsController.show()
+        }
+        phrasesShortcut.onPress = { [weak self] in
+            self?.tapController.shortcutWasUsed()
+            MainActor.assumeIsolated { self?.phraseMenu.open() }
         }
         tapController.onInput = { [weak self] place in
             MainActor.assumeIsolated { self?.caretBubble.withdrawUndo(unlessAt: place) }
@@ -234,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.isVisible = Preferences.shared.showsMenuBarIcon
 
         correctionShortcut.set(Preferences.shared.correctionShortcut)
+        phrasesShortcut.set(Preferences.shared.phrasesShortcut)
 
         notchHUD.setOpensOnHover(Preferences.shared.opensNotchOnHover)
 
@@ -338,6 +351,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         correct.target = self
         if let shortcut = Preferences.shared.correctionShortcut { correct.title += "  \(shortcut.title)" }
         menu.addItem(correct)
+
+        let phrases = NSMenuItem(title: "Saved Phrases", action: nil, keyEquivalent: "")
+        if let shortcut = Preferences.shared.phrasesShortcut { phrases.title += "  \(shortcut.title)" }
+        MainActor.assumeIsolated { phrases.submenu = phraseMenu.make(Preferences.shared.phrases) }
+        menu.addItem(phrases)
 
         let hud = NSMenuItem(
             title: "Show Flag in Notch", action: #selector(toggleNotchHUD), keyEquivalent: "")

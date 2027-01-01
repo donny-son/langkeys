@@ -79,9 +79,10 @@ what is selected (Electron) are asked with ⌘C, and the clipboard is put back.
 - Rewriting a built-in word. The user's own line with the same spoken word already wins over it.
 - The built-in Chinese words are in simplified characters, so they do not match for a Traditional keyboard.
 
-## 5. Saved phrases
+## 5. Saved phrases (built)
 
-An address, an email, a reply. A list in the menu, inserted like a dictation.
+An address, an email, a reply. ⌃⌥S opens the list at the text cursor; it is also in the menu. Inserted like
+a dictation.
 
 ## Staying behind
 

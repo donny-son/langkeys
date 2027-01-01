@@ -27,7 +27,10 @@ final class OverlayPanel: NSPanel {
         collectionBehavior = [.fullScreenAuxiliary, .stationary, .canJoinAllSpaces, .ignoresCycle]
     }
 
-    override var canBecomeKey: Bool { false }
+    /// For the one panel that has a text field.
+    var takesKeyboard = false
+
+    override var canBecomeKey: Bool { takesKeyboard }
     override var canBecomeMain: Bool { false }
 }
 

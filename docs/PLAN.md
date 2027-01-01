@@ -71,10 +71,11 @@ Dictionary tab has the user's own words, the built-in ones with a switch each, a
 - Emoji by voice came with it: about 1,800 in each language, 2 MB of memory for two languages.
 - The built-in words are on by default, as in Bilingual, so "comma" writes ",".
 
+**Correcting in place (built):** ⌃⌥W on a selected word, or the one before the cursor. Apps that do not say
+what is selected (Electron) are asked with ⌘C, and the clipboard is put back.
+
 **Later**
 
-- Correct a word in place: select it, press a shortcut, type it correctly in the bubble, and it is replaced
-  and added (`Correction.swift`).
 - Rewriting a built-in word. The user's own line with the same spoken word already wins over it.
 - The built-in Chinese words are in simplified characters, so they do not match for a Traditional keyboard.
 

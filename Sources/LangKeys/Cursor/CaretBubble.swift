@@ -177,7 +177,7 @@ final class CaretBubble: ObservableObject {
 
     // MARK: - Position
 
-    private static func screen(of place: CaretLocator.Place) -> CGRect? {
+    static func screen(of place: CaretLocator.Place) -> CGRect? {
         let rect: CGRect
         switch place {
         case .caret(let caret): rect = caret.insetBy(dx: -1, dy: 0)

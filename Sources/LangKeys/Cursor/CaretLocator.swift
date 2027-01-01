@@ -3,7 +3,7 @@ import ApplicationServices
 
 /// Finds the text cursor of whatever app has the keyboard, through the Accessibility permission.
 ///
-/// Only positions and roles are read, never the text.
+/// Only positions and roles are read, never the text. `FocusedText` does that, when asked to.
 final class CaretLocator {
     enum Place: Equatable {
         /// The cursor itself, in AppKit's screen coordinates.
@@ -31,7 +31,7 @@ final class CaretLocator {
         }
     }
 
-    private static func focusedElement(app: pid_t?) -> AXUIElement? {
+    static func focusedElement(app: pid_t?) -> AXUIElement? {
         // System-wide first: Spotlight and other panels have the keyboard without being in front.
         if let element = element(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute) {
             return element
@@ -118,7 +118,7 @@ final class CaretLocator {
 
     // MARK: - Accessibility calls
 
-    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
             return nil

@@ -37,6 +37,7 @@ struct DictionaryView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 fields
+                CorrectionShortcutRow()
                 words
 
                 Divider()
@@ -226,5 +227,53 @@ struct DictionaryView: View {
                     prefs.disabledWords.insert(preset.id)
                 }
             })
+    }
+}
+
+/// The shortcut that corrects a word in any app.
+private struct CorrectionShortcutRow: View {
+    @ObservedObject var prefs = Preferences.shared
+    @State private var monitor: Any?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Correct a word in any app")
+                Spacer()
+                Button(monitor != nil ? "Press a shortcut…" : prefs.correctionShortcut?.title ?? "Off") {
+                    monitor == nil ? record() : stop()
+                }
+                if prefs.correctionShortcut != nil, monitor == nil {
+                    Button { prefs.correctionShortcut = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Turn off")
+                        .accessibilityLabel("Turn off the shortcut")
+                }
+            }
+            Text("Select the misheard word, press this, and write it correctly. It is replaced and added here.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func record() {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 {
+                stop()
+            } else if let shortcut = Shortcut(event: event) {
+                prefs.correctionShortcut = shortcut
+                stop()
+            } else {
+                NSSound.beep()
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }

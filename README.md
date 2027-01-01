@@ -199,6 +199,10 @@ In **Settings → Dictation**:
   has a switch.
 - **Emoji by name:** "하트 이모지" or "heart emoji" writes ❤️. "Heart" alone stays a word.
 
+**Correct a word in place:** select a misheard word in any app, press ⌃⌥W, write it correctly and press Return.
+It is replaced and added to your words. With nothing selected, the word before the cursor is taken. In a
+terminal it is only added, because text there cannot be replaced. The shortcut can be changed or turned off.
+
 **Import & Export** moves words as lines of `spoken -> written`, through the clipboard or a text file. The
 phone app [Bilingual](https://github.com/douinc/bilingual-source) reads the same lines, but cannot export its own yet. It can also copy
 a prompt that asks your AI assistant for the names and terms you use.
@@ -215,7 +219,7 @@ without a notch this works while the flag is showing. Turn it off in **Settings 
 
 A small bubble above the text cursor shows the flag for a moment after a switch, and how a dictation is
 going. LangKeys asks the app in front where its cursor is, with the Accessibility permission it already
-has; it reads positions, never the text. Apps that do not answer get the notch only, and password fields
+has; it reads positions, and text only when you correct a word. Apps that do not answer get the notch only, and password fields
 get no bubble. Turn it off in **Settings → Indicator**.
 
 While you dictate, the bubble also shows the words so far. They may still change: the text that goes in

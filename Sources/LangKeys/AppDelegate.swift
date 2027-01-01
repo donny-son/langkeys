@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let tapController = EventTapController()
     private let notchHUD = NotchHUD()
     private let caretBubble = MainActor.assumeIsolated { CaretBubble() }
+    private let corrector = MainActor.assumeIsolated { WordCorrector() }
+    private let correctionShortcut = GlobalShortcut()
     /// The dictation being shown, to move it to the notch when there is no text cursor.
     private var shownDictation: (activity: Dictation.Activity, flag: String, side: NotchSide)?
     private let settingsController = SettingsWindowController()
@@ -13,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppBuild.quitOther()
+        NSApp.mainMenu = Self.editMenu()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.imagePosition = .imageLeft
@@ -53,6 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Preferences.shared.showsLiveText && self?.caretBubble.placement == .placed
         }
         caretBubble.onPlacementChange = { [weak self] in self?.showDictationInNotchIfNeeded() }
+
+        correctionShortcut.onPress = { [weak self] in
+            self?.tapController.shortcutWasUsed()
+            MainActor.assumeIsolated { self?.corrector.begin() }
+        }
 
         // A pinned flag has to survive a display change, which forces the panel to be rebuilt.
         notchHUD.pinnedFlagProvider = { [weak self] in
@@ -225,6 +233,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MainActor.assumeIsolated { Dictation.shared.applyPreferences() }
         statusItem.isVisible = Preferences.shared.showsMenuBarIcon
 
+        correctionShortcut.set(Preferences.shared.correctionShortcut)
+
         notchHUD.setOpensOnHover(Preferences.shared.opensNotchOnHover)
 
         if Preferences.shared.showsNotchHUD {
@@ -323,6 +333,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(dictation)
         }
 
+        let correct = NSMenuItem(
+            title: "Correct Selected Word", action: #selector(correctWord), keyEquivalent: "")
+        correct.target = self
+        if let shortcut = Preferences.shared.correctionShortcut { correct.title += "  \(shortcut.title)" }
+        menu.addItem(correct)
+
         let hud = NSMenuItem(
             title: "Show Flag in Notch", action: #selector(toggleNotchHUD), keyEquivalent: "")
         hud.target = self
@@ -353,6 +369,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             title: "Quit \(AppBuild.name)", action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q")
         menu.addItem(quit)
+    }
+
+    /// Never seen, as LangKeys has no menus of its own, but ⌘V and the like work through it.
+    static func editMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem()
+        item.submenu = edit
+        let menu = NSMenu()
+        // The first one is the app's own.
+        menu.addItem(NSMenuItem())
+        menu.addItem(item)
+        return menu
     }
 
     private func mappingItem(for key: ModifierKey, sources: [InputSource]) -> NSMenuItem {
@@ -452,6 +486,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleDictation() {
         Preferences.shared.isDictationEnabled.toggle()
+    }
+
+    @MainActor @objc private func correctWord() {
+        // The menu has the keyboard until it is gone.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            MainActor.assumeIsolated { self?.corrector.begin() }
+        }
     }
 
     @objc private func toggleNotchHUD() {

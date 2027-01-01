@@ -1,5 +1,4 @@
 import AppKit
-import Carbon
 
 /// Puts dictated text at the cursor of whatever app is in front, by pasting it.
 ///
@@ -7,7 +6,7 @@ import Carbon
 /// Japanese and Chinese ones rearrange or drop it. The clipboard gets its contents back afterwards.
 @MainActor
 enum TextInserter {
-    /// Marks the ⌘V and ⌘Z posted here, so the event tap does not take it for the user's.
+    /// Marks the key presses posted here, so the event tap does not take them for the user's.
     nonisolated static let eventMarker: Int64 = 0x4C61_6E67
 
     private static var saved: [NSPasteboardItem]?
@@ -61,41 +60,33 @@ enum TextInserter {
         post("z")
     }
 
+    /// What is selected, for an app that does not tell it in another way. The clipboard is left as it was.
+    static func copySelection() async -> String? {
+        let pasteboard = NSPasteboard.general
+        // A dictation that has just gone in is still waiting to put the clipboard back.
+        while saved != nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+        let contents = copyItems(pasteboard)
+        let before = pasteboard.changeCount
+        post("c")
+        for _ in 0..<20 where pasteboard.changeCount == before {
+            try? await Task.sleep(nanoseconds: 25_000_000)
+        }
+        guard pasteboard.changeCount != before else { return nil }
+        let text = pasteboard.string(forType: .string)
+        pasteboard.clearContents()
+        if !contents.isEmpty { pasteboard.writeObjects(contents) }
+        return text
+    }
+
     /// Presses ⌘ and a letter.
     private static func post(_ letter: Character) {
         let source = CGEventSource(stateID: .privateState)
-        let key = keyCode(typing: letter)
+        let key = KeyboardLayout.keyCode(typing: letter)
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown)
             event?.flags = .maskCommand
             event?.setIntegerValueField(.eventSourceUserData, value: eventMarker)
             event?.post(tap: .cghidEventTap)
-        }
-    }
-
-    /// The key that types a letter while ⌘ is held. It is not the same key on every layout: Dvorak and
-    /// Bépo have it elsewhere.
-    static func keyCode(typing letter: Character) -> CGKeyCode {
-        let standard = CGKeyCode(letter == "z" ? kVK_ANSI_Z : kVK_ANSI_V)
-        guard let layout = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-            let pointer = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData)
-        else { return standard }
-        let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue() as Data
-        return data.withUnsafeBytes { bytes in
-            guard let table = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else {
-                return standard
-            }
-            // The usual key first, so a layout that has the letter twice keeps the ordinary one.
-            return ([standard] + (0..<CGKeyCode(128))).first { code in
-                var deadKeys: UInt32 = 0
-                var length = 0
-                var characters = [UniChar](repeating: 0, count: 4)
-                let status = UCKeyTranslate(
-                    table, code, UInt16(kUCKeyActionDown), UInt32(cmdKey >> 8), UInt32(LMGetKbdType()),
-                    OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length,
-                    &characters)
-                return status == noErr && length == 1 && characters[0] == letter.utf16.first
-            } ?? standard
         }
     }
 }

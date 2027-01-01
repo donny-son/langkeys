@@ -150,6 +150,13 @@ final class EventTapController {
         }
     }
 
+    /// The keys being held belong to a shortcut that macOS kept to itself, so their release is no tap.
+    func shortcutWasUsed() {
+        cancelHold()
+        pendingKey = nil
+        pendingWasUsedInCombo = true
+    }
+
     // MARK: - Holding
 
     private func startHoldTimer(for key: ModifierKey) {

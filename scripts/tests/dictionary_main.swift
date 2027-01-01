@@ -228,5 +228,23 @@ let back = LexiconImport.parse(LexiconImport.lines(moved))
 func flat(_ entries: [LexiconEntry]) -> [String] { entries.map { $0.spoken + "=" + $0.written } }
 expect(flat(back) == flat(moved), "export and import: \(flat(back))")
 
+// What a correction takes as the misheard word.
+func parts(_ selected: String?, _ before: String?) -> [String]? {
+    Correction(selected: selected, before: before).map { [$0.lead, $0.heard, $0.tail] }
+}
+expect(parts(nil, "오늘 쿠버네티스를, ") == ["", "쿠버네티스를", ", "], "the word before the cursor")
+expect(parts("", "say (C++)") == ["(", "C++", ")"], "marks around it")
+expect(parts("post gress ", "x") == ["", "post gress", " "], "a selection")
+expect(parts("天気", nil) == ["", "天気", ""], "a selection without spaces")
+for none in [nil, "", " ", "...", "one\n", "今日はいい天気"] { expect(parts(nil, none) == nil, "no word in \(none ?? "nil")") }
+expect(parts("two\nlines", nil) == nil && parts(String(repeating: "a", count: 41), nil) == nil, "too much")
+func line(_ heard: String, _ written: String) -> String? {
+    Correction(selected: heard, before: nil)?.entry(writing: written).map { "\($0.spoken)=\($0.written)" }
+}
+expect(line("쿠버네티스를", "Kubernetes를") == "쿠버네티스=Kubernetes", "the particle is left out")
+expect(line("쿠버네티스", " Kubernetes ") == "쿠버네티스=Kubernetes", "spaces are left out")
+expect(line("나는", "너는") == "나는=너는", "a short word stays whole")
+expect(line("same", "same") == nil && line("same", " ") == nil, "nothing corrected")
+
 print(failed == 0 ? "dictionary: all passed" : "dictionary: \(failed) failed")
 exit(failed == 0 ? 0 : 1)

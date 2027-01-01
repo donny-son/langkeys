@@ -66,6 +66,11 @@ final class Preferences: ObservableObject {
         didSet { store(writesEmoji, "writeEmoji") }
     }
 
+    /// Corrects the selected word. Nil when turned off.
+    @Published var correctionShortcut: Shortcut? {
+        didSet { store(correctionShortcut?.stored ?? [], "correctionShortcut") }
+    }
+
     /// A flag animates out of the notch on every switch.
     @Published var showsNotchHUD: Bool {
         didSet { store(showsNotchHUD, "showNotchHUD") }
@@ -134,6 +139,9 @@ final class Preferences: ObservableObject {
             .flatMap { try? JSONDecoder().decode([LexiconEntry].self, from: $0) } ?? []
         disabledWords = Set(defaults.stringArray(forKey: "disabledWords") ?? [])
         writesEmoji = defaults.object(forKey: "writeEmoji") as? Bool ?? true
+        correctionShortcut =
+            (defaults.array(forKey: "correctionShortcut") as? [Int]).map(Shortcut.init(stored:))
+            ?? .correction
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
         showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true

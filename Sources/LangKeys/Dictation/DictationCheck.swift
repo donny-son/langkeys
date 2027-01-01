@@ -3,14 +3,23 @@ import AVFoundation
 /// `LangKeys --transcribe <language tag> <audio file>…` prints what the model writes, and how
 /// long it took. With `--live` before the language it plays each file at the speed of speech and
 /// prints the live text, then how long the final text took after the end.
+///
+/// `ko+en` instead of a language stands for Korean mixed with English, and `--verbatim` before it
+/// keeps the filler words.
 enum DictationCheck {
     static func run(_ arguments: [String]) -> Never {
-        let isLive = arguments.first == "--live"
-        let arguments = Array(arguments.dropFirst(isLive ? 1 : 0))
-        guard #available(macOS 14, *), let language = SpeechLanguage(tag: arguments.first) else {
+        let isLive = arguments.contains("--live")
+        let isVerbatim = arguments.contains("--verbatim")
+        let arguments = arguments.filter { !$0.hasPrefix("--") }
+        let languages = (arguments.first ?? "").split(separator: "+")
+            .compactMap { SpeechLanguage(tag: String($0)) }
+        guard #available(macOS 14, *), let language = languages.first else {
             print("usage: LangKeys --transcribe <language> <file>…  (needs macOS 14)")
             exit(2)
         }
+        let options = SpeechOptions(
+            language: language, mixedWith: languages.count > 1 ? Array(languages.dropFirst()) : nil,
+            isVerbatim: isVerbatim)
         Task.detached {
             do {
                 var started = Date()
@@ -18,9 +27,9 @@ enum DictationCheck {
                 print(String(format: "load %.2fs", Date().timeIntervalSince(started)))
                 for path in arguments.dropFirst() {
                     let samples = try read(URL(fileURLWithPath: path))
-                    if isLive { try await playLive(samples, recognizer, language) }
+                    if isLive { try await playLive(samples, recognizer, options) }
                     started = Date()
-                    let text = try await recognizer.transcribe(samples, language: language)
+                    let text = try await recognizer.transcribe(samples, options: options)
                     print(
                         String(
                             format: "%@ %.1fs in %.2fs speech=%d: %@",
@@ -40,12 +49,12 @@ enum DictationCheck {
 
     @available(macOS 14, *)
     private static func playLive(
-        _ samples: [Float], _ recognizer: SpeechRecognizer, _ language: SpeechLanguage
+        _ samples: [Float], _ recognizer: SpeechRecognizer, _ options: SpeechOptions
     ) async throws {
         let began = Date()
         let live = Task {
             await LiveText.run(
-                recognizer: recognizer, language: language,
+                recognizer: recognizer, options: options,
                 snapshot: {
                     let heard = Int(Date().timeIntervalSince(began) * Double(Audio.sampleRate))
                     return samples.prefix(heard).suffix(LiveText.windowSeconds * Audio.sampleRate)

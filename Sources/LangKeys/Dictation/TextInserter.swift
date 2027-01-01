@@ -7,7 +7,7 @@ import Carbon
 /// Japanese and Chinese ones rearrange or drop it. The clipboard gets its contents back afterwards.
 @MainActor
 enum TextInserter {
-    /// Marks the ⌘V posted here, so the event tap does not take it for the user's.
+    /// Marks the ⌘V and ⌘Z posted here, so the event tap does not take it for the user's.
     nonisolated static let eventMarker: Int64 = 0x4C61_6E67
 
     private static var saved: [NSPasteboardItem]?
@@ -30,7 +30,7 @@ enum TextInserter {
         pasteboard.writeObjects([item])
         ownChangeCount = pasteboard.changeCount
 
-        postPaste()
+        post("v")
 
         // Apps read the clipboard when they get to the key press, some of them late.
         let restore = DispatchWorkItem {
@@ -56,9 +56,15 @@ enum TextInserter {
         }
     }
 
-    private static func postPaste() {
+    /// Takes the last text out again, the way the user would.
+    static func undo() {
+        post("z")
+    }
+
+    /// Presses ⌘ and a letter.
+    private static func post(_ letter: Character) {
         let source = CGEventSource(stateID: .privateState)
-        let key = keyCodeForPaste()
+        let key = keyCode(typing: letter)
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown)
             event?.flags = .maskCommand
@@ -67,10 +73,10 @@ enum TextInserter {
         }
     }
 
-    /// The key that types "v" while ⌘ is held. It is not the same key on every layout: Dvorak and
+    /// The key that types a letter while ⌘ is held. It is not the same key on every layout: Dvorak and
     /// Bépo have it elsewhere.
-    static func keyCodeForPaste() -> CGKeyCode {
-        let standard = CGKeyCode(kVK_ANSI_V)
+    static func keyCode(typing letter: Character) -> CGKeyCode {
+        let standard = CGKeyCode(letter == "z" ? kVK_ANSI_Z : kVK_ANSI_V)
         guard let layout = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
             let pointer = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData)
         else { return standard }
@@ -79,7 +85,7 @@ enum TextInserter {
             guard let table = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else {
                 return standard
             }
-            // The usual key first, so a layout that has "v" twice keeps the ordinary one.
+            // The usual key first, so a layout that has the letter twice keeps the ordinary one.
             return ([standard] + (0..<CGKeyCode(128))).first { code in
                 var deadKeys: UInt32 = 0
                 var length = 0
@@ -88,7 +94,7 @@ enum TextInserter {
                     table, code, UInt16(kUCKeyActionDown), UInt32(cmdKey >> 8), UInt32(LMGetKbdType()),
                     OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length,
                     &characters)
-                return status == noErr && length == 1 && characters[0] == UniChar(UInt8(ascii: "v"))
+                return status == noErr && length == 1 && characters[0] == letter.utf16.first
             } ?? standard
         }
     }

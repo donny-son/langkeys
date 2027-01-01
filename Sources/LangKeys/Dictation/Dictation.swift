@@ -41,10 +41,13 @@ final class Dictation: ObservableObject {
     /// Whether the words so far can be seen anywhere; without that they are not worked out.
     var showsLiveText: () -> Bool = { false }
 
+    /// The text of a dictation went in, and no other dictation is going on.
+    var onInserted: (() -> Void)?
+
     private struct Recording {
         let key: ModifierKey
         let source: InputSource
-        let language: SpeechLanguage
+        let options: SpeechOptions
         let started = Date()
         var isListening = false
     }
@@ -199,7 +202,10 @@ final class Dictation: ObservableObject {
         }
 
         lastError = nil
-        recording = Recording(key: key, source: source, language: language)
+        let options = SpeechOptions(
+            language: language, mixedWith: mixedLanguages(for: key, besides: language),
+            isVerbatim: Preferences.shared.keepsFillerWords)
+        recording = Recording(key: key, source: source, options: options)
         onActivity?(.opening, key, source)
         microphone.start { error in
             Task { @MainActor in
@@ -211,11 +217,21 @@ final class Dictation: ObservableObject {
         ticker = Timer.scheduledTimer(withTimeInterval: 1 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        startLiveText(language)
+        startLiveText(options)
         return true
     }
 
-    private func startLiveText(_ language: SpeechLanguage) {
+    /// The languages of the other mapped keys, if this key is set to mix them in.
+    private func mixedLanguages(
+        for key: ModifierKey, besides language: SpeechLanguage
+    ) -> [SpeechLanguage]? {
+        guard Preferences.shared.mixedKeys.contains(key) else { return nil }
+        let ids = Set(Preferences.shared.mappings.values)
+        return InputSourceManager.available().filter { ids.contains($0.id) }
+            .compactMap { SpeechLanguage(tag: $0.language) }.filter { $0 != language }
+    }
+
+    private func startLiveText(_ options: SpeechOptions) {
         guard #available(macOS 14, *), let loadTask else { return }
         let microphone = microphone
         let previous = lastTranscription
@@ -223,7 +239,7 @@ final class Dictation: ObservableObject {
             await previous?.value
             guard let recognizer = try? await loadTask.value as? SpeechRecognizer else { return }
             await LiveText.run(
-                recognizer: recognizer, language: language,
+                recognizer: recognizer, options: options,
                 snapshot: {
                     guard self?.showsLiveText() == true else { return nil }
                     return microphone.snapshot(lastSeconds: LiveText.windowSeconds)
@@ -266,6 +282,7 @@ final class Dictation: ObservableObject {
         let previous = lastTranscription
         lastTranscription = Task {
             var failure: Error?
+            var isInserted = false
             do {
                 let samples = await audio.first { _ in true } ?? []
                 await previous?.value
@@ -274,8 +291,14 @@ final class Dictation: ObservableObject {
                 if SpeechGate.hasSpeech(samples), #available(macOS 14, *),
                     let recognizer = try await loadTask.value as? SpeechRecognizer
                 {
-                    let text = try await recognizer.transcribe(samples, language: recording.language)
-                    if !text.isEmpty { TextInserter.insert(text) }
+                    var text = try await recognizer.transcribe(samples, options: recording.options)
+                    if !Preferences.shared.endsWithFullStop {
+                        text = SpeechLanguage.withoutFinalStop(text)
+                    }
+                    if !text.isEmpty {
+                        TextInserter.insert(text)
+                        isInserted = true
+                    }
                 }
             } catch {
                 failure = error
@@ -285,6 +308,7 @@ final class Dictation: ObservableObject {
                 fail(failure, key: recording.key, source: recording.source)
             } else if unfinished == 0, self.recording == nil {
                 onActivity?(nil, recording.key, recording.source)
+                if isInserted { onInserted?() }
             }
         }
     }

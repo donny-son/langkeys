@@ -119,6 +119,19 @@ struct SettingsView: View {
 
                 Divider()
 
+                textOptions
+
+                Divider()
+
+                Text("Languages").font(.headline)
+                Text(
+                    "Words of your other languages mostly come out right anyway. Mixed also keeps "
+                        + "them in short phrases, where \"nice\" might become \"나이스\"."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
                 ForEach(ModifierKey.allCases.filter { prefs.mappings[$0] != nil }, id: \.rawValue) {
                     key in
                     let source = sources.first { $0.id == prefs.mappings[key] }
@@ -127,6 +140,8 @@ struct SettingsView: View {
                             .frame(width: 140, alignment: .leading)
                         if let source, SpeechLanguage(tag: source.language) != nil {
                             Text(source.displayName)
+                            Spacer()
+                            Toggle("Mixed", isOn: mixedBinding(for: key))
                         } else {
                             Text("\(source?.displayName ?? "Unavailable") — no dictation")
                                 .foregroundStyle(.secondary)
@@ -137,6 +152,31 @@ struct SettingsView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var textOptions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("End with a full stop", isOn: $prefs.endsWithFullStop)
+            Toggle("Keep filler words and repetitions", isOn: $prefs.keepsFillerWords)
+            Toggle("Offer to undo at the text cursor", isOn: $prefs.offersUndo)
+                .disabled(!prefs.showsCaretBubble)
+            HStack {
+                Text("Hold for")
+                Slider(value: $prefs.holdSeconds, in: 0.2...1, step: 0.1)
+                Text("\(prefs.holdSeconds, specifier: "%.1f")s")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, alignment: .trailing)
+            }
+        }
+    }
+
+    private func mixedBinding(for key: ModifierKey) -> Binding<Bool> {
+        Binding(
+            get: { prefs.mixedKeys.contains(key) },
+            set: { isOn in
+                if isOn { prefs.mixedKeys.insert(key) } else { prefs.mixedKeys.remove(key) }
+            })
     }
 
     private var speechModel: some View {

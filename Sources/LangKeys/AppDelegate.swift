@@ -41,6 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.notchHUD.level = $0
             self?.caretBubble.level = $0
         }
+        Dictation.shared.onInserted = { [weak self] in
+            guard Preferences.shared.offersUndo, Preferences.shared.showsCaretBubble else { return }
+            self?.caretBubble.offerUndo { TextInserter.undo() }
+        }
+        tapController.onInput = { [weak self] place in
+            MainActor.assumeIsolated { self?.caretBubble.withdrawUndo(unlessAt: place) }
+        }
         Dictation.shared.onLiveText = { [weak self] in self?.caretBubble.text = $0 }
         Dictation.shared.showsLiveText = { [weak self] in
             Preferences.shared.showsLiveText && self?.caretBubble.placement == .placed

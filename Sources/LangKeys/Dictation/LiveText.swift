@@ -15,7 +15,7 @@ enum LiveText {
     /// - Parameter snapshot: The end of the recording so far, or nil while there is nothing to
     ///   show the text on.
     static func run(
-        recognizer: SpeechRecognizer, language: SpeechLanguage,
+        recognizer: SpeechRecognizer, options: SpeechOptions,
         snapshot: @MainActor () -> [Float]?, onText: @MainActor (String) -> Void
     ) async {
         var pause = interval
@@ -29,7 +29,7 @@ enum LiveText {
             else { continue }
 
             let started = Date()
-            let text = try? await recognizer.transcribe(samples, language: language)
+            let text = try? await recognizer.transcribe(samples, options: options, isLive: true)
             let seconds = Date().timeIntervalSince(started)
             guard !Task.isCancelled else { return }
             // An empty pass is a slip, or noise; the words before it still hold.

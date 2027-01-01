@@ -11,8 +11,6 @@ final class EventTapController {
     private var pendingKey: ModifierKey?
     private var pendingWasUsedInCombo = false
 
-    /// Long enough that a tap, or the first half of a shortcut, rarely gets there.
-    private static let holdDelay: TimeInterval = 0.4
     private var holdTimer: Timer?
     /// The key whose hold was accepted by `onHoldStart` and has not ended yet.
     private var heldKey: ModifierKey?
@@ -23,6 +21,9 @@ final class EventTapController {
     var onHoldEnd: (() -> Void)?
     /// Another key, a click or a second modifier joined the held key.
     var onHoldCancel: (() -> Void)?
+
+    /// The user pressed a key, or clicked at this place (in AppKit's coordinates).
+    var onInput: ((CGPoint?) -> Void)?
 
     /// Called on the main queue after a lone tap has selected an input source.
     var onSwitch: ((ModifierKey, String) -> Void)?
@@ -103,6 +104,7 @@ final class EventTapController {
             // Any real keystroke or click means the held modifier was part of a combo.
             pendingWasUsedInCombo = true
             cancelHold()
+            onInput?(type == .keyDown ? nil : NSEvent.mouseLocation)
         }
     }
 
@@ -152,7 +154,7 @@ final class EventTapController {
 
     private func startHoldTimer(for key: ModifierKey) {
         stopHoldTimer()
-        let timer = Timer(timeInterval: Self.holdDelay, repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: Preferences.shared.holdSeconds, repeats: false) { [weak self] _ in
             guard let self, self.pendingKey == key, !self.pendingWasUsedInCombo else { return }
             if self.onHoldStart?(key) == true { self.heldKey = key }
         }

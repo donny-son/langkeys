@@ -26,6 +26,12 @@ final class CaretBubble: ObservableObject {
     /// room at the edge of the screen are one movement.
     @Published fileprivate(set) var offset: CGFloat = 0
 
+    /// The bubble is a button that takes the last dictation back.
+    @Published fileprivate(set) var offersUndo = false
+    private var undo: (() -> Void)?
+    /// The app the text went into.
+    private var undoApp: pid_t?
+
     private(set) var placement = Placement.unknown
     /// During a dictation, when it becomes known whether there is a place for the bubble.
     var onPlacementChange: (() -> Void)?
@@ -35,7 +41,11 @@ final class CaretBubble: ObservableObject {
     /// The bubble without text, and the panel, which has room for the widest one.
     private static let size = CGSize(width: 96, height: 34)
     private static let panelSize = CGSize(width: size.width + maxTextWidth, height: size.height)
+    private static let undoSize = CGSize(width: 82, height: size.height)
     private static let switchSeconds: TimeInterval = 1.1
+    private static let undoSeconds: TimeInterval = 4
+    /// Until the app has put the text in and moved its cursor.
+    private static let undoDelay: TimeInterval = 0.25
     private static let followInterval: TimeInterval = 0.2
 
     private let locator = CaretLocator()
@@ -53,9 +63,45 @@ final class CaretBubble: ObservableObject {
         // A dictation has the bubble until it is done.
         guard activity == nil else { return }
         begin(flag: flag)
+        end(after: Self.switchSeconds)
+    }
+
+    private func end(after seconds: TimeInterval) {
         let hide = DispatchWorkItem { [weak self] in self?.end() }
         hideWork = hide
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.switchSeconds, execute: hide)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: hide)
+    }
+
+    /// A dictation went in: offers to take it back, until the user does something else.
+    func offerUndo(_ undo: @escaping () -> Void) {
+        end()
+        self.undo = undo
+        undoApp = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let asked = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoDelay) { [weak self] in
+            guard let self, self.generation == asked, self.undo != nil else { return }
+            self.text = ""
+            self.offersUndo = true
+            self.isLocating = false
+            self.follow()
+            self.locate()
+            self.end(after: Self.undoSeconds)
+        }
+    }
+
+    /// A key was pressed, or there was a click: ⌘Z would now take back something else. A click on
+    /// the bubble itself is fine.
+    func withdrawUndo(unlessAt point: CGPoint?) {
+        guard undo != nil else { return }
+        if let point, offersUndo, let panel, panel.isVisible, panel.frame.contains(point) { return }
+        end()
+    }
+
+    fileprivate func takeBack() {
+        let undo = undo
+        let isSameApp = undoApp == NSWorkspace.shared.frontmostApplication?.processIdentifier
+        end()
+        if isSameApp { undo?() }
     }
 
     /// A dictation goes on: the bubble stays at the cursor, wherever that moves, until `end`.
@@ -65,14 +111,18 @@ final class CaretBubble: ObservableObject {
         if activity == .opening || activity == .failed { text = "" }
         if self.activity == nil {
             begin(flag: flag)
-            let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.locate() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            followTimer = timer
+            follow()
         }
         self.flag = flag
         self.activity = activity
+    }
+
+    private func follow() {
+        let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.locate() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        followTimer = timer
     }
 
     func end() {
@@ -81,6 +131,8 @@ final class CaretBubble: ObservableObject {
         followTimer?.invalidate()
         followTimer = nil
         placement = .unknown
+        undo = nil
+        panel?.ignoresMouseEvents = true
         hidePanel()
     }
 
@@ -88,11 +140,15 @@ final class CaretBubble: ObservableObject {
         end()
         self.flag = flag
         text = ""
+        offersUndo = false
         isLocating = false
         locate()
     }
 
     private func locate() {
+        if undo != nil, undoApp != NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            return end()
+        }
         // One question at a time: a slow app must not collect a queue of them.
         guard !isLocating else { return }
         isLocating = true
@@ -164,13 +220,18 @@ final class CaretBubble: ObservableObject {
     }
 
     private func showPanel(for place: CaretLocator.Place, in screen: CGRect) {
-        let wanted = Self.origin(for: place, width: Self.size.width + textWidth, in: screen)
-        let origin = Self.origin(for: place, width: Self.panelSize.width, in: screen)
+        // A button gets a panel of its own size, or the empty part would swallow clicks.
+        let size = offersUndo ? Self.undoSize : Self.panelSize
+        let wanted = Self.origin(
+            for: place, width: offersUndo ? size.width : Self.size.width + textWidth, in: screen)
+        let origin = Self.origin(for: place, width: size.width, in: screen)
         if offset != wanted.x - origin.x { offset = wanted.x - origin.x }
         orderOutWork?.cancel()
         let panel = panel ?? makePanel()
         self.panel = panel
-        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        let frame = CGRect(origin: origin, size: size)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        panel.ignoresMouseEvents = !offersUndo
         if !panel.isVisible { panel.orderFrontRegardless() }
         isShown = true
     }
@@ -186,8 +247,9 @@ final class CaretBubble: ObservableObject {
 
     private func makePanel() -> OverlayPanel {
         let panel = OverlayPanel(contentRect: NSRect(origin: .zero, size: Self.panelSize))
-        let host = NSHostingView(rootView: CaretBubbleView(bubble: self))
+        let host = OverlayHostingView(rootView: CaretBubbleView(bubble: self))
         host.frame = NSRect(origin: .zero, size: Self.panelSize)
+        host.sizingOptions = []
         panel.contentView = host
         return panel
     }
@@ -198,9 +260,13 @@ private struct CaretBubbleView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(bubble.flag)
-                .font(.system(size: 15))
-                .foregroundStyle(.white)
+            if bubble.offersUndo {
+                undoButton
+            } else {
+                Text(bubble.flag)
+                    .font(.system(size: 15))
+                    .foregroundStyle(.white)
+            }
             if let activity = bubble.activity {
                 DictationIndicator(activity: activity, level: CGFloat(bubble.level))
                     .frame(width: 22)
@@ -221,6 +287,19 @@ private struct CaretBubbleView: View {
         .offset(x: bubble.offset)
         .animation(.easeOut(duration: 0.18), value: bubble.offset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var undoButton: some View {
+        Button(action: bubble.takeBack) {
+            Label("Undo", systemImage: "arrow.uturn.backward")
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white)
+                .fixedSize()
+                .frame(height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// One line. When it is full the newest words stay and the oldest fade out on the left.

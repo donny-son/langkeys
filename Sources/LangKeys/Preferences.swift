@@ -23,6 +23,32 @@ final class Preferences: ObservableObject {
         didSet { store(isDictationEnabled, "dictationEnabled") }
     }
 
+    /// How long a key has to be down before it dictates. Long enough that a tap, or the first
+    /// half of a shortcut, rarely gets there.
+    @Published var holdSeconds: Double {
+        didSet { store(holdSeconds, "holdSeconds") }
+    }
+
+    /// A dictation keeps the full stop it ends with.
+    @Published var endsWithFullStop: Bool {
+        didSet { store(endsWithFullStop, "endWithFullStop") }
+    }
+
+    /// "Um" and repeated words are written down too.
+    @Published var keepsFillerWords: Bool {
+        didSet { store(keepsFillerWords, "keepFillerWords") }
+    }
+
+    /// The bubble offers to take a dictation back.
+    @Published var offersUndo: Bool {
+        didSet { store(offersUndo, "offerUndo") }
+    }
+
+    /// Keys whose dictations may mix in the languages of the other mapped keys.
+    @Published var mixedKeys: Set<ModifierKey> {
+        didSet { store(mixedKeys.map { String($0.rawValue) }.sorted(), "mixedKeys") }
+    }
+
     /// A flag animates out of the notch on every switch.
     @Published var showsNotchHUD: Bool {
         didSet { store(showsNotchHUD, "showNotchHUD") }
@@ -79,6 +105,13 @@ final class Preferences: ObservableObject {
         AppBuild.copyReleaseSettings(to: defaults)
         isEnabled = defaults.object(forKey: "enabled") as? Bool ?? true
         isDictationEnabled = defaults.bool(forKey: "dictationEnabled")
+        holdSeconds = defaults.object(forKey: "holdSeconds") as? Double ?? 0.4
+        endsWithFullStop = defaults.object(forKey: "endWithFullStop") as? Bool ?? true
+        keepsFillerWords = defaults.bool(forKey: "keepFillerWords")
+        offersUndo = defaults.object(forKey: "offerUndo") as? Bool ?? true
+        mixedKeys = Set(
+            (defaults.stringArray(forKey: "mixedKeys") ?? [])
+                .compactMap { Int64($0).flatMap(ModifierKey.init(rawValue:)) })
         showsNotchHUD = defaults.object(forKey: "showNotchHUD") as? Bool ?? true
         opensNotchOnHover = defaults.object(forKey: "openNotchOnHover") as? Bool ?? true
         showsCaretBubble = defaults.object(forKey: "showCaretBubble") as? Bool ?? true

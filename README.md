@@ -36,7 +36,7 @@ LangKeys from Spotlight.
 
 ## Dictation
 
-Hold a mapped key on its own for 0.4 seconds, speak, and let go. The text goes in at the cursor, in
+Hold a mapped key on its own for 0.4 seconds (adjustable), speak, and let go. The text goes in at the cursor, in
 the language of that key, and the input source stays as it was. It is off until you press
 **Settings → Dictation → Download Speech Model** (about 530 MB, once) and allow the microphone.
 
@@ -175,6 +175,20 @@ elsewhere.
 It notarizes in two passes — app first, then the DMG built from the stapled app — so the app still
 launches when copied out and first run offline.
 
+## Text options
+
+In **Settings → Dictation**:
+
+- **End with a full stop**: turn it off for chat. `?`, `!` and an ellipsis stay.
+- **Keep filler words and repetitions**: off, "um" and repeated words are left out where the model
+  notices them.
+- **Offer to undo at the text cursor**: for 4 seconds after the text went in, an **Undo** button takes it
+  back by pressing ⌘Z. It goes away as soon as you type, click or change apps. Apps without ⌘Z, such as
+  terminals, ignore it.
+- **Hold for**: how long a key is down before it dictates, 0.2 to 1 second.
+- **Mixed**, per key: the model works out the language itself. Longer sentences come out mixed either way;
+  this keeps short phrases like "그거 완전 nice 하네요" from becoming "나이스".
+
 ## At the notch
 
 Bring the pointer to the notch and it grows into a small panel with the current input source and a
@@ -196,7 +210,7 @@ is worked out from the whole recording when you let go. This has its own switch 
 `EventTapController` installs a listen-only `CGEvent` tap on `flagsChanged`, `keyDown`, and mouse
 downs. Left and right keys are tracked separately via each key's device-dependent flag bit. A
 pending modifier is discarded the moment any other key, click, or second modifier arrives; only a
-clean press→release fires `TISSelectInputSource`, and one that is still down after 0.4 s starts a
+clean press→release fires `TISSelectInputSource`, and one that is still down after the hold time starts a
 dictation (`Dictation/`). The tap never delays or swallows keystrokes, and
 re-arms itself if macOS disables it.
 

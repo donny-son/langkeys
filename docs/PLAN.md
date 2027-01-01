@@ -49,15 +49,18 @@ transcribes the recording again about every 0.6 s. The inserted text still comes
 - The first words appear after 1.3 to 1.5 s. Below a second of sound the model guesses.
 - `LangKeys --transcribe --live ko file.wav` plays a file at the speed of speech and prints each pass.
 
-## 3. Finishing touches on the text
+## 3. Finishing touches on the text (built, being tried)
 
-| Feature | On the Mac |
-| --- | --- |
-| Undo a dictation | A button in the bubble for a few seconds. It sends ⌘Z, only while the same app is in front and nothing was typed since |
-| Leave out the final full stop | Setting. Reads better in chat |
-| Clean or verbatim | Setting. Always clean today |
-| Mixed languages | Setting per key: "detect the language" instead of the key's own. Compare both on real mixed speech before choosing a default |
-| Hold time | Setting, 0.2 to 1 s. 0.4 s today |
+Undo, the final full stop, filler words, mixed languages per key and the hold time; README has what each
+one does.
+
+- **Mixed is off by default.** On Bilingual's five mixed clips it changed one word: "나이스" became "nice" in
+  a 2.4 s phrase. The Korean label already wrote the other four mixed.
+- **Undo presses ⌘Z**, so it does nothing in a terminal. Deleting character by character would work there, but
+  could delete the wrong text.
+- **Memory:** each pass left about 8 MB behind until `SpeechExecutor` gave the model a queue with an
+  autorelease pool, as in Bilingual. 60 passes now stay under 70 MB instead of reaching 510. It needs macOS 15;
+  on macOS 14 live text may still use more memory the longer it runs.
 
 ## 4. Dictionary
 

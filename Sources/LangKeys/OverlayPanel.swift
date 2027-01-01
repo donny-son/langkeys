@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Borderless, non-activating panel that floats over everything, for the notch and the
 /// bubble at the text cursor.
@@ -28,4 +29,10 @@ final class OverlayPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+}
+
+/// Takes the first click. LangKeys is never the active app when a panel is used, and a view
+/// otherwise spends that click on activating it.
+final class OverlayHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

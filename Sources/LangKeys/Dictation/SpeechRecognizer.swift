@@ -25,7 +25,10 @@ actor SpeechRecognizer {
     }
 
     /// `samples` are 16 kHz mono, in -1...1.
-    func transcribe(_ samples: [Float], language: SpeechLanguage) async throws -> String {
+    /// A live pass is only shown, so it does not get a second try: it comes back empty instead.
+    func transcribe(
+        _ samples: [Float], options: SpeechOptions, isLive: Bool = false
+    ) async throws -> String {
         var audio = samples
         // The model invents sentences on very short audio: give it at least a second.
         if audio.count < Audio.sampleRate {
@@ -34,9 +37,23 @@ actor SpeechRecognizer {
         // More than one 35 s window is cut at pauses: dictated speech has them, and then no
         // overlapping text has to be merged.
         let isLong = Float(audio.count) / Float(Audio.sampleRate) > CohereAsrConfig.maxAudioSeconds
-        let result = try await pipeline.transcribeLong(
-            audio: audio, models: models, language: language.model, transcriptMode: .clean,
-            chunking: isLong ? .pauseAligned(maxSeconds: 28, searchSeconds: 10) : .automatic)
-        return language.finish(result.text)
+        let recording = audio
+        func run(_ language: CohereAsrConfig.Language?) async throws -> String {
+            let result = try await SpeechExecutor.run { [pipeline, models] in
+                try await pipeline.transcribeLong(
+                    audio: recording, models: models, language: language,
+                    transcriptMode: options.isVerbatim ? .verbatim : .clean,
+                    chunking: isLong
+                        ? .pauseAligned(maxSeconds: 28, searchSeconds: 10) : .automatic)
+            }
+            return options.language.finish(result.text)
+        }
+
+        guard let others = options.mixedWith else { return try await run(options.language.model) }
+        let detected = try await run(nil)
+        guard SpeechLanguage.hasOtherScript(detected, than: [options.language] + others) else {
+            return detected
+        }
+        return isLive ? "" : try await run(options.language.model)
     }
 }

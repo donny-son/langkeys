@@ -212,7 +212,7 @@ final class NotchHUD: ObservableObject {
 
         let frame = NSRect(origin: geometry.panelOrigin, size: geometry.panelSize)
         let panel = OverlayPanel(contentRect: frame)
-        let host = NotchHostingView(rootView: NotchHUDView(hud: self, geometry: geometry))
+        let host = OverlayHostingView(rootView: NotchHUDView(hud: self, geometry: geometry))
         host.frame = NSRect(origin: .zero, size: geometry.panelSize)
         panel.contentView = host
         panel.setFrame(frame, display: false)
@@ -237,10 +237,4 @@ final class NotchHUD: ObservableObject {
             self?.show(flag: pinned.flag, on: pinned.side)
         }
     }
-}
-
-/// Takes the first click. LangKeys is never the active app when the notch is used, and a view
-/// otherwise spends that click on activating it.
-private final class NotchHostingView: NSHostingView<NotchHUDView> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
